@@ -2,11 +2,10 @@
 
 import { useQuery } from "@tanstack/react-query"
 import type { OnchainWrappedData } from "@/types/onchain-wrapped"
-import { computeWrappedAnalytics } from "@/lib/analytics/wrapped-analytics"
 
 export function useWrappedData(address?: string) {
   return useQuery({
-    queryKey: ["wrapped-data", address],
+    queryKey: ["wrapped-data", address, "v2"], // Added version to invalidate cache
     queryFn: async () => {
       if (!address) throw new Error("No address provided")
 
@@ -20,12 +19,8 @@ export function useWrappedData(address?: string) {
 
       const rawData = await response.json()
 
-      try {
-        const wrappedData = await computeWrappedAnalytics(rawData)
-        return wrappedData as OnchainWrappedData
-      } catch (error) {
-        throw new Error("Failed to compute wrapped analytics")
-      }
+      // Data is already processed by the API route
+      return rawData as OnchainWrappedData
     },
     enabled: !!address,
     staleTime: 1000 * 60 * 5, // 5 minutes

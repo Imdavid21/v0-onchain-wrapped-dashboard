@@ -59,7 +59,7 @@ export class AlchemyDataService implements IBlockchainDataService {
       // Fetch sent transfers with pagination
       let pageKey: string | undefined = undefined
       do {
-        const response = await this.alchemy.core.getAssetTransfers({
+        const response: any = await this.alchemy.core.getAssetTransfers({
           fromAddress: address,
           category: categories,
           fromBlock: "0x0",
@@ -75,7 +75,7 @@ export class AlchemyDataService implements IBlockchainDataService {
       // Fetch received transfers with pagination
       pageKey = undefined
       do {
-        const response = await this.alchemy.core.getAssetTransfers({
+        const response: any = await this.alchemy.core.getAssetTransfers({
           toAddress: address,
           category: categories,
           fromBlock: "0x0",
@@ -155,7 +155,7 @@ export class AlchemyDataService implements IBlockchainDataService {
     try {
       console.log("[Alchemy] Fetching token balances for:", address)
 
-      const balances = await this.alchemy.core.getTokenBalances(address, "DEFAULT_TOKENS")
+      const balances = await this.alchemy.core.getTokenBalances(address)
 
       const nonZeroBalances = balances.tokenBalances.filter(
         (token) => token.tokenBalance && token.tokenBalance !== "0" && token.tokenBalance !== "0x0",
@@ -199,61 +199,85 @@ export class AlchemyDataService implements IBlockchainDataService {
     }
 
     try {
-      const allTransfers: TokenTransfer[] = []
+      const allTransfers: any[] = []
 
       // Fetch sent token transfers
       let pageKey: string | undefined = undefined
       do {
-        const response = await this.alchemy.core.getAssetTransfers({
+        const response: any = await this.alchemy.core.getAssetTransfers({
           fromAddress: address,
           category: [AssetTransfersCategory.ERC20],
           fromBlock: "0x0",
           toBlock: "latest",
           maxCount: 1000,
+          withMetadata: true,
           pageKey,
         })
 
-        response.transfers.forEach((tx) => {
-          allTransfers.push({
-            contractAddress: tx.rawContract?.address || "",
-            from: tx.from || "",
-            to: tx.to || "",
-            value: tx.value?.toString() || "0",
-            timestamp: tx.metadata.blockTimestamp ? new Date(tx.metadata.blockTimestamp).getTime() / 1000 : 0,
-            transactionHash: tx.hash,
-          })
-        })
-
+        allTransfers.push(...response.transfers)
         pageKey = response.pageKey
       } while (pageKey)
 
       // Fetch received token transfers
       pageKey = undefined
       do {
-        const response = await this.alchemy.core.getAssetTransfers({
+        const response: any = await this.alchemy.core.getAssetTransfers({
           toAddress: address,
           category: [AssetTransfersCategory.ERC20],
           fromBlock: "0x0",
           toBlock: "latest",
           maxCount: 1000,
+          withMetadata: true,
           pageKey,
         })
 
-        response.transfers.forEach((tx) => {
-          allTransfers.push({
-            contractAddress: tx.rawContract?.address || "",
-            from: tx.from || "",
-            to: tx.to || "",
-            value: tx.value?.toString() || "0",
-            timestamp: tx.metadata.blockTimestamp ? new Date(tx.metadata.blockTimestamp).getTime() / 1000 : 0,
-            transactionHash: tx.hash,
-          })
-        })
-
+        allTransfers.push(...response.transfers)
         pageKey = response.pageKey
       } while (pageKey)
 
-      return allTransfers
+      // Get unique contract addresses
+      const uniqueContracts = Array.from(new Set(allTransfers.map(tx => tx.rawContract?.address).filter(Boolean)))
+
+      // Fetch metadata for all unique tokens
+      const tokenMetadataMap = new Map<string, { symbol: string; name: string }>()
+      await Promise.allSettled(
+        uniqueContracts.map(async (contractAddress) => {
+          try {
+            const metadata = await this.alchemy.core.getTokenMetadata(contractAddress!)
+            tokenMetadataMap.set(contractAddress!, {
+              symbol: metadata.symbol || "UNKNOWN",
+              name: metadata.name || "Unknown Token"
+            })
+          } catch (error) {
+            // Fallback for failed metadata fetches
+            tokenMetadataMap.set(contractAddress!, {
+              symbol: "TOKEN",
+              name: "Token"
+            })
+          }
+        })
+      )
+
+      // Transform to TokenTransfer format with metadata
+      const tokenTransfers: TokenTransfer[] = allTransfers.map((tx) => {
+        const contractAddress = tx.rawContract?.address || ""
+        const metadata = tokenMetadataMap.get(contractAddress) || { symbol: "TOKEN", name: "Token" }
+
+        return {
+          contractAddress,
+          from: tx.from || "",
+          to: tx.to || "",
+          value: tx.value?.toString() || "0",
+          timestamp: tx.metadata.blockTimestamp ? new Date(tx.metadata.blockTimestamp).getTime() / 1000 : 0,
+          transactionHash: tx.hash,
+          // Add metadata for analytics
+          symbol: metadata.symbol,
+          name: metadata.name,
+        } as TokenTransfer & { symbol: string; name: string }
+      })
+
+      console.log(`[Alchemy] Fetched ${tokenTransfers.length} token transfers for ${uniqueContracts.length} unique tokens`)
+      return tokenTransfers
     } catch (error) {
       console.error("[Alchemy] Error fetching token transfers:", error)
       return []
@@ -278,7 +302,7 @@ export class AlchemyDataService implements IBlockchainDataService {
       return nfts.ownedNfts.map((nft) => ({
         contractAddress: nft.contract.address,
         tokenId: nft.tokenId,
-        name: nft.title || nft.name || `Token #${nft.tokenId}`,
+        name: nft.name || nft.title || `Token #${nft.tokenId}`,
         collectionName: nft.contract.name || nft.collection?.name || "Unknown Collection",
         imageUrl: nft.image?.cachedUrl || nft.image?.thumbnailUrl || nft.image?.pngUrl || undefined,
         floorPrice: undefined,
@@ -301,7 +325,7 @@ export class AlchemyDataService implements IBlockchainDataService {
       // Fetch sent NFT transfers
       let pageKey: string | undefined = undefined
       do {
-        const response = await this.alchemy.core.getAssetTransfers({
+        const response: any = await this.alchemy.core.getAssetTransfers({
           fromAddress: address,
           category: [AssetTransfersCategory.ERC721, AssetTransfersCategory.ERC1155],
           fromBlock: "0x0",
@@ -310,7 +334,7 @@ export class AlchemyDataService implements IBlockchainDataService {
           pageKey,
         })
 
-        response.transfers.forEach((tx) => {
+        response.transfers.forEach((tx: any) => {
           allTransfers.push({
             contractAddress: tx.rawContract?.address || "",
             from: tx.from || "",
@@ -327,7 +351,7 @@ export class AlchemyDataService implements IBlockchainDataService {
       // Fetch received NFT transfers
       pageKey = undefined
       do {
-        const response = await this.alchemy.core.getAssetTransfers({
+        const response: any = await this.alchemy.core.getAssetTransfers({
           toAddress: address,
           category: [AssetTransfersCategory.ERC721, AssetTransfersCategory.ERC1155],
           fromBlock: "0x0",
@@ -336,7 +360,7 @@ export class AlchemyDataService implements IBlockchainDataService {
           pageKey,
         })
 
-        response.transfers.forEach((tx) => {
+        response.transfers.forEach((tx: any) => {
           allTransfers.push({
             contractAddress: tx.rawContract?.address || "",
             from: tx.from || "",

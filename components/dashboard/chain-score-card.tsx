@@ -2,16 +2,18 @@
 
 import { useEffect, useState } from "react"
 import type { WrappedData } from "@/types/onchain-wrapped"
-import { Trophy, TrendingUp, Activity, Flame, Calendar, ArrowDownRight, Zap, Users, DollarSign } from "lucide-react"
+import { Trophy, TrendingUp, Activity, Flame, Calendar, ArrowDownRight, Zap, Users, DollarSign, Repeat } from "lucide-react"
 
 interface ChainScoreCardProps {
   data: WrappedData
   address?: string
+  isLoading?: boolean
 }
 
-export function ChainScoreCard({ data, address }: ChainScoreCardProps) {
+export function ChainScoreCard({ data, address, isLoading }: ChainScoreCardProps) {
   const [animatedScore, setAnimatedScore] = useState(0)
   const chainScore = data.summary?.chainScore || 0
+
 
   const formatAddress = (addr: string) => `${addr.slice(0, 6)}...${addr.slice(-4)}`
 
@@ -20,7 +22,21 @@ export function ChainScoreCard({ data, address }: ChainScoreCardProps) {
     return d.toLocaleDateString("en-US", { month: "short", day: "numeric", year: "numeric" })
   }
 
+  const formatCurrency = (value: number) => {
+    if (value >= 1000) {
+      return value.toLocaleString(undefined, { maximumFractionDigits: 0 })
+    } else if (value >= 1) {
+      return value.toLocaleString(undefined, { maximumFractionDigits: 0 })
+    } else if (value >= 0.01) {
+      return value.toLocaleString(undefined, { maximumFractionDigits: 2, minimumFractionDigits: 2 })
+    } else {
+      return value.toLocaleString(undefined, { maximumFractionDigits: 4, minimumFractionDigits: 2 })
+    }
+  }
+
   useEffect(() => {
+    if (isLoading) return
+
     const duration = 1500
     const steps = 60
     const increment = chainScore / steps
@@ -36,7 +52,7 @@ export function ChainScoreCard({ data, address }: ChainScoreCardProps) {
     }, duration / steps)
 
     return () => clearInterval(timer)
-  }, [chainScore])
+  }, [chainScore, isLoading])
 
   const getScoreLabel = (score: number) => {
     if (score >= 91) return "LEGENDARY"
@@ -84,31 +100,96 @@ export function ChainScoreCard({ data, address }: ChainScoreCardProps) {
     },
     {
       label: "MOST ACTIVE DAY",
-      value: data.activity?.mostActiveDay || "N/A",
-      description: `${data.activity?.transactionsOnMostActiveDay || 0} txs`,
+      value: data.summary?.mostActiveDayOfWeek || "N/A",
+      description: `${data.transactions?.mostActiveDay?.transactionCount || 0} txs`,
       icon: Zap,
     },
     {
       label: "TOP PROTOCOL",
-      value: data.defi?.topProtocols?.[0]?.name || "N/A",
-      description: `${data.defi?.topProtocols?.[0]?.interactions || 0} uses`,
+      value: data.defi?.topProtocols?.[0]?.protocolName || "N/A",
+      description: `${data.defi?.topProtocols?.[0]?.interactionCount || 0} uses`,
       icon: TrendingUp,
     },
     {
       label: "BIGGEST TX",
       value: data.transactions?.largestTransaction?.valueUSD
-        ? `$${Number.parseFloat(data.transactions.largestTransaction.valueUSD).toLocaleString(undefined, { maximumFractionDigits: 0 })}`
+        ? `$${formatCurrency(Number.parseFloat(data.transactions.largestTransaction.valueUSD))}`
         : "N/A",
       description: data.transactions?.largestTransaction?.type || "transaction",
       icon: DollarSign,
     },
     {
       label: "WALLETS INTERACTED",
-      value: data.transactions?.uniqueAddressesInteracted || 0,
+      value: data.social?.uniqueWalletsInteractedWith || 0,
       description: "unique addresses",
       icon: Users,
     },
   ]
+
+  if (isLoading) {
+    return (
+      <div className="blueprint-card rounded-lg p-10 animate-blueprint-fade relative overflow-hidden" style={{ animationDelay: "50ms" }}>
+        <div className="relative z-10 space-y-8">
+          <div className="relative pb-8">
+            <div className="space-y-4">
+              <div className="flex items-center gap-4">
+                <div className="h-14 w-auto bg-foreground/10 rounded animate-pulse" />
+                <span className="font-black uppercase tracking-wider text-7xl bg-foreground/10 rounded animate-pulse h-14 w-24" />
+              </div>
+              <h1 className="text-8xl font-black uppercase tracking-wider text-outlined-hatched leading-none mt-2 bg-foreground/10 rounded animate-pulse h-16 w-64" />
+              <div className="inline-flex border-2 border-foreground/30 px-4 py-2 bg-background/10 rounded-lg">
+                <span className="font-mono text-sm font-bold uppercase tracking-wider text-foreground/30 h-4 w-32 bg-foreground/10 rounded animate-pulse" />
+              </div>
+            </div>
+          </div>
+
+          <div className="grid grid-cols-1 lg:grid-cols-12 gap-4 pt-8 relative z-20">
+            {/* Chain Score skeleton */}
+            <div className="col-span-1 lg:col-span-5 border-2 border-foreground/30 rounded-lg p-5 relative bg-background space-y-4">
+              <div className="flex items-center justify-between">
+                <div className="w-16 h-16 border-4 border-foreground/30 bg-hatch/50 rounded animate-pulse" />
+                <div className="text-right">
+                  <div className="h-4 w-16 bg-foreground/10 rounded animate-pulse" />
+                </div>
+              </div>
+              <div className="space-y-1">
+                <p className="font-bold uppercase tracking-widest opacity-60 text-lg h-4 w-32 bg-foreground/10 rounded animate-pulse" />
+                <div className="flex items-end gap-6">
+                  <div className="text-6xl font-black tracking-wide leading-none h-16 w-20 bg-foreground/10 rounded animate-pulse" />
+                  <div className="pb-2 flex items-center gap-2">
+                    <span className="text-2xl font-black opacity-40">|</span>
+                    <p className="text-xl font-bold uppercase tracking-wider opacity-80 h-6 w-16 bg-foreground/10 rounded animate-pulse" />
+                  </div>
+                </div>
+              </div>
+              <div className="h-4 border-2 border-foreground/30 rounded overflow-hidden relative">
+                <div className="h-full w-1/4 bg-foreground/20 animate-pulse" />
+              </div>
+              <p className="text-xs font-mono opacity-70 border-l-2 border-foreground/30 pl-3 leading-relaxed h-3 w-64 bg-foreground/10 rounded animate-pulse" />
+            </div>
+
+            <div className="col-span-1 lg:col-span-7 grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3">
+              {[1, 2, 3, 4, 5, 6, 7, 8, 9].map((index) => (
+                <div key={index} className="border-2 border-foreground/30 rounded-lg p-4 bg-background hover:bg-hatch/30 transition-all relative group">
+                  <div className="absolute left-0 top-0 bottom-0 w-1 bg-foreground/20 group-hover:bg-foreground/40 transition-colors" />
+                  <div className="flex flex-col gap-2 pl-2">
+                    <div className="flex items-center gap-2">
+                      <div className="w-4 h-4 bg-foreground/10 rounded animate-pulse" />
+                      <span className="text-xs font-mono font-bold uppercase tracking-widest leading-tight h-3 w-20 bg-foreground/10 rounded animate-pulse" />
+                    </div>
+                    <div className="space-y-1">
+                      <span className="text-xl font-black block h-6 w-16 bg-foreground/10 rounded animate-pulse" />
+                      <p className="text-xs font-mono opacity-50 h-3 w-24 bg-foreground/10 rounded animate-pulse" />
+                    </div>
+                  </div>
+                </div>
+              ))}
+            </div>
+          </div>
+        </div>
+      </div>
+    )
+  }
 
   return (
     <div
@@ -271,7 +352,7 @@ export function ChainScoreCard({ data, address }: ChainScoreCardProps) {
                       : stat.suffix === "%"
                         ? stat.value.toFixed(1)
                         : stat.prefix === "$"
-                          ? stat.value.toLocaleString(undefined, { maximumFractionDigits: 0 })
+                          ? formatCurrency(stat.value)
                           : stat.value.toLocaleString()}
                     {stat.suffix}
                   </span>

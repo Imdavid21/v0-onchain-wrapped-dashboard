@@ -6,7 +6,6 @@ import { Loader2 } from "lucide-react"
 import { ChainScoreCard } from "@/components/dashboard/chain-score-card"
 import { SummaryCard } from "@/components/dashboard/summary-card"
 import { TimelineCard } from "@/components/dashboard/timeline-card"
-import { HighlightsCard } from "@/components/dashboard/highlights-card"
 import { FooterCard } from "@/components/dashboard/footer-card"
 import { Button } from "@/components/ui/button"
 
@@ -20,6 +19,7 @@ export function WrappedDashboard({ manualAddress }: WrappedDashboardProps) {
   const address = manualAddress || connectedAddress
 
   const { data: wrappedData, isLoading, error, refetch } = useWrappedData(address)
+
 
   if (isLoading) {
     return (
@@ -62,10 +62,9 @@ export function WrappedDashboard({ manualAddress }: WrappedDashboardProps) {
   return (
     <div className="min-h-screen py-12">
       <div className="max-w-5xl mx-auto px-6 space-y-8">
-        <ChainScoreCard data={wrappedData} address={address} />
+        <ChainScoreCard key={address} data={wrappedData} address={address} isLoading={isLoading} />
         <SummaryCard data={wrappedData} />
         <TimelineCard data={wrappedData} />
-        <HighlightsCard data={wrappedData} />
         <FooterCard address={address} data={wrappedData} />
       </div>
     </div>

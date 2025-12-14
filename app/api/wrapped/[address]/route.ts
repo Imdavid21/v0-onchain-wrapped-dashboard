@@ -1,13 +1,13 @@
 import { type NextRequest, NextResponse } from "next/server"
-import { AlchemyService } from "@/lib/api/alchemy-service"
-import { GoldRushService } from "@/lib/api/goldrush-service"
+import { getDataService } from "@/lib/api/data-service.interface"
+import { AlchemyDataService } from "@/lib/api/alchemy-service"
+import { computeWrappedAnalytics } from "@/lib/analytics/wrapped-analytics"
 
-const alchemyService = new AlchemyService()
-const goldRushService = new GoldRushService()
+const dataService = getDataService()
 
-export async function GET(request: NextRequest, { params }: { params: { address: string } }) {
+export async function GET(request: NextRequest, { params }: { params: Promise<{ address: string }> }) {
   try {
-    const { address } = params
+    const { address } = await params
 
     if (!address) {
       return NextResponse.json({ error: "Address is required" }, { status: 400 })
@@ -26,78 +26,57 @@ export async function GET(request: NextRequest, { params }: { params: { address:
       label: "2025",
     }
 
-    const [transactions, tokenBalances, nftBalances, tokenTransfers, nftTransfers] = await Promise.all([
-      alchemyService
-        .getTransactions(address)
-        .then((data) => {
-          console.log(`[API] Alchemy transactions: ${data.length}`)
-          if (data.length === 0) {
-            console.log("[API] Alchemy returned no transactions, using GoldRush")
-            return goldRushService.getTransactions(address, 8453)
+    // Add timeout wrapper for external API calls
+    const withTimeout = <T>(promise: Promise<T>, timeoutMs: number, label: string): Promise<T> => {
+      const timeoutPromise = new Promise<never>((_, reject) => {
+        setTimeout(() => reject(new Error(`${label} timed out after ${timeoutMs}ms`)), timeoutMs)
+      })
+      return Promise.race([promise, timeoutPromise])
+    }
+
+    console.log("[API] Starting parallel data fetching...")
+
+    const fetchPromises = [
+      withTimeout(dataService.getTransactions(address, timeRange), 30000, "Transactions").catch(err => {
+        console.warn("[API] Transactions fetch failed:", err.message)
+        return []
+      }),
+      withTimeout(dataService.getTokenBalances(address), 15000, "Token Balances").catch(err => {
+        console.warn("[API] Token balances fetch failed:", err.message)
+        return []
+      }),
+      withTimeout(dataService.getNFTBalances(address), 15000, "NFT Balances").catch(err => {
+        console.warn("[API] NFT balances fetch failed:", err.message)
+        return []
+      }),
+      // Try Alchemy first for token transfers (better support), fall back to main service
+      withTimeout(
+        (async () => {
+          const alchemyService = new AlchemyDataService()
+          try {
+            const result = await alchemyService.getTokenTransfers(address, timeRange)
+            if (result.length > 0) return result
+          } catch (error) {
+            console.warn("[API] Alchemy token transfers failed, trying fallback:", error.message)
           }
-          return data
-        })
-        .catch((err) => {
-          console.error("[API] Alchemy transactions failed, using GoldRush:", err.message)
-          return goldRushService.getTransactions(address, 8453)
-        }),
-      alchemyService
-        .getTokenBalances(address)
-        .then((data) => {
-          console.log(`[API] Alchemy token balances: ${data.length}`)
-          if (data.length === 0) {
-            console.log("[API] Alchemy returned no tokens, using GoldRush")
-            return goldRushService.getTokenBalances(address, 8453)
-          }
-          return data
-        })
-        .catch((err) => {
-          console.error("[API] Alchemy tokens failed, using GoldRush:", err.message)
-          return goldRushService.getTokenBalances(address, 8453)
-        }),
-      alchemyService
-        .getNFTBalances(address)
-        .then((data) => {
-          console.log(`[API] Alchemy NFT balances: ${data.length}`)
-          if (data.length === 0) {
-            console.log("[API] Alchemy returned no NFTs, using GoldRush")
-            return goldRushService.getNFTBalances(address, 8453)
-          }
-          return data
-        })
-        .catch((err) => {
-          console.error("[API] Alchemy NFTs failed, using GoldRush:", err.message)
-          return goldRushService.getNFTBalances(address, 8453)
-        }),
-      alchemyService
-        .getTokenTransfers(address, timeRange)
-        .then((data) => {
-          console.log(`[API] Alchemy token transfers: ${data.length}`)
-          if (data.length === 0) {
-            console.log("[API] Alchemy returned no token transfers, using GoldRush")
-            return goldRushService.getTokenTransfers(address, 8453, timeRange)
-          }
-          return data
-        })
-        .catch((err) => {
-          console.error("[API] Alchemy token transfers failed, using GoldRush:", err.message)
-          return goldRushService.getTokenTransfers(address, 8453, timeRange)
-        }),
-      alchemyService
-        .getNFTTransfers(address, timeRange)
-        .then((data) => {
-          console.log(`[API] Alchemy NFT transfers: ${data.length}`)
-          if (data.length === 0) {
-            console.log("[API] Alchemy returned no NFT transfers, using GoldRush")
-            return goldRushService.getNFTTransfers(address, 8453, timeRange)
-          }
-          return data
-        })
-        .catch((err) => {
-          console.error("[API] Alchemy NFT transfers failed, using GoldRush:", err.message)
-          return goldRushService.getNFTTransfers(address, 8453, timeRange)
-        }),
-    ])
+          // Fallback to main service
+          return await dataService.getTokenTransfers(address, timeRange)
+        })(),
+        20000,
+        "Token Transfers"
+      ).catch(err => {
+        console.warn("[API] Token transfers fetch failed:", err.message)
+        return []
+      }),
+      withTimeout(dataService.getNFTTransfers(address, timeRange), 20000, "NFT Transfers").catch(err => {
+        console.warn("[API] NFT transfers fetch failed:", err.message)
+        return []
+      }),
+    ]
+
+    const [transactions, tokenBalances, nftBalances, tokenTransfers, nftTransfers] = await Promise.all(fetchPromises)
+
+    console.log("[API] Data fetching completed")
 
     console.log(
       "[API] Data fetched - Transactions:",
@@ -112,6 +91,8 @@ export async function GET(request: NextRequest, { params }: { params: { address:
       nftTransfers.length,
     )
 
+
+
     const rawData = {
       address,
       transactions,
@@ -121,7 +102,10 @@ export async function GET(request: NextRequest, { params }: { params: { address:
       nftTransfers,
     }
 
-    return NextResponse.json(rawData)
+    // Process raw data through analytics engine
+    const analyticsData = await computeWrappedAnalytics(rawData)
+
+    return NextResponse.json(analyticsData)
   } catch (error) {
     console.error("[API] Error in wrapped API route:", error)
     return NextResponse.json(

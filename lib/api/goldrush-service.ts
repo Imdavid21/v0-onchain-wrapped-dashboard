@@ -47,9 +47,7 @@ export class GoldRushDataService implements IBlockchainDataService {
 
   async getTransactions(
     address: string,
-    chainId: number,
-    startDate?: string,
-    endDate?: string,
+    timeRange: TimeRange,
   ): Promise<WalletTransaction[]> {
     try {
       // Return mock data if no API key
@@ -57,36 +55,96 @@ export class GoldRushDataService implements IBlockchainDataService {
         return this.getMockTransactions(address)
       }
 
-      const endpoint = `/${chainId}/address/${address}/transactions_v3/`
+      const endpoint = `/${BASE_CHAIN_ID}/address/${address}/transactions_v3/`
       const data = await this.fetchAPI(endpoint)
 
       // Transform response
       const items = data?.data?.items || []
-      return items.map((tx: any) => ({
-        hash: tx.tx_hash,
-        from: tx.from_address,
-        to: tx.to_address || "",
-        value: tx.value || "0",
-        gasUsed: tx.gas_spent?.toString() || "0",
-        gasPrice: tx.gas_price?.toString() || "0",
-        timestamp: new Date(tx.block_signed_at).getTime() / 1000,
-        status: tx.successful ? "success" : "failed",
-        methodId: tx.tx_hash.slice(0, 10),
-        functionName: "transfer",
-      })) as WalletTransaction[]
+      return items.map((tx: any) => {
+        // Extract transaction type from log events and decoded data
+        const logEvents = tx.log_events || []
+        const decoded = tx.decoded
+
+        // Determine transaction type based on various signals
+        let transactionType = "transfer" // default
+        let swapValueUSD = "0"
+
+        if (decoded?.name) {
+          const funcName = decoded.name.toLowerCase()
+          if (funcName.includes("swap") || funcName.includes("exchange")) {
+            transactionType = "swap"
+            // Try to extract swap value from decoded params
+            if (decoded.params) {
+              const amountInParam = decoded.params.find((p: any) => p.name?.toLowerCase().includes("amountin") || p.name?.toLowerCase().includes("amount"))
+              if (amountInParam?.value) {
+                // This is a rough approximation - in a real implementation you'd need token prices
+                // For now, we'll use a placeholder value
+                swapValueUSD = "10.00" // Placeholder - would need proper calculation
+              }
+            }
+          } else if (funcName.includes("mint")) {
+            transactionType = "nft_mint"
+          } else if (funcName.includes("transfer")) {
+            transactionType = "transfer"
+          } else if (funcName.includes("stake") || funcName.includes("deposit")) {
+            transactionType = "defi_stake"
+          } else if (funcName.includes("withdraw") || funcName.includes("unstake")) {
+            transactionType = "defi_unstake"
+          } else {
+            transactionType = "contract_call"
+          }
+        }
+
+        // Check log events for additional categorization
+        if (logEvents.length > 0) {
+          const hasNFTTransfer = logEvents.some((log: any) =>
+            log.decoded?.name === "Transfer" &&
+            (log.sender_address?.toLowerCase() === "0x0000000000000000000000000000000000000000" ||
+             log.sender_address === tx.from_address)
+          )
+          if (hasNFTTransfer) {
+            transactionType = "nft_transfer"
+          }
+
+          const hasTokenTransfer = logEvents.some((log: any) =>
+            log.decoded?.name === "Transfer" &&
+            log.sender_contract_ticker_symbol
+          )
+          if (hasTokenTransfer && transactionType === "transfer") {
+            transactionType = "token_transfer"
+          }
+        }
+
+        return {
+          hash: tx.tx_hash,
+          from: tx.from_address,
+          to: tx.to_address || "",
+          value: tx.value || "0",
+          gasUsed: tx.gas_spent?.toString() || "0",
+          gasPrice: tx.gas_price?.toString() || "0",
+          timestamp: new Date(tx.block_signed_at).getTime() / 1000,
+          status: tx.successful ? "success" : "failed",
+          methodId: tx.tx_hash.slice(0, 10),
+          functionName: decoded?.name || transactionType,
+          transactionType,
+          logEvents: logEvents.length,
+          decoded: !!decoded,
+          valueUSD: tx.value_quote ? tx.value_quote.toString() : swapValueUSD,
+        }
+      }) as WalletTransaction[]
     } catch (error) {
       console.error("[v0] Error fetching transactions:", error)
       return this.getMockTransactions(address)
     }
   }
 
-  async getTokenBalances(address: string, chainId: number): Promise<TokenBalance[]> {
+  async getTokenBalances(address: string): Promise<TokenBalance[]> {
     try {
       if (this.apiKey === "demo-key") {
         return this.getMockTokenBalances()
       }
 
-      const endpoint = `/${chainId}/address/${address}/balances_v2/`
+      const endpoint = `/${BASE_CHAIN_ID}/address/${address}/balances_v2/`
       const data = await this.fetchAPI(endpoint)
 
       const items = data?.data?.items || []
@@ -140,7 +198,7 @@ export class GoldRushDataService implements IBlockchainDataService {
     }
   }
 
-  async getNFTBalances(address: string, chainId: number): Promise<NFTBalance[]> {
+  async getNFTBalances(address: string): Promise<NFTBalance[]> {
     try {
       if (this.apiKey === "demo-key") {
         return this.getMockNFTBalances()

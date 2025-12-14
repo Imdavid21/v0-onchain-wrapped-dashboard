@@ -5,9 +5,10 @@ import { ArrowUpRight, Repeat, Users, FileCode, ImageIcon } from "lucide-react"
 
 interface ActivityCardProps {
   data: WrappedData
+  isLoading?: boolean
 }
 
-export function ActivityCard({ data }: ActivityCardProps) {
+export function ActivityCard({ data, isLoading }: ActivityCardProps) {
   const txTypes = data.transactions?.transactionTypes
 
   const activities = [
@@ -18,6 +19,47 @@ export function ActivityCard({ data }: ActivityCardProps) {
   ]
 
   const totalActivities = activities.reduce((sum, a) => sum + a.value, 0) || 1
+
+  if (isLoading) {
+    return (
+      <div className="blueprint-card p-6 animate-blueprint-fade relative" style={{ animationDelay: "300ms" }}>
+        <div className="flex items-center gap-3 mb-6">
+          <div className="h-px flex-1 bg-foreground/30" />
+          <h2 className="text-xl font-bold uppercase tracking-wider">ACTIVITY BREAKDOWN</h2>
+          <div className="h-px flex-1 bg-foreground/30" />
+        </div>
+
+        <div className="space-y-6">
+          {/* Activity bars skeleton */}
+          <div className="space-y-4">
+            {[1, 2, 3, 4].map((index) => (
+              <div key={index} className="space-y-2">
+                <div className="flex items-center justify-between">
+                  <div className="h-5 w-24 bg-foreground/10 rounded animate-pulse" />
+                  <div className="h-8 w-12 bg-foreground/10 rounded animate-pulse" />
+                </div>
+                <div className="h-8 border-2 border-foreground/30 rounded relative overflow-hidden">
+                  <div className="h-full w-1/4 bg-foreground/20 animate-pulse" />
+                </div>
+              </div>
+            ))}
+          </div>
+
+          {/* Stats grid skeleton */}
+          <div className="grid grid-cols-2 gap-4 pt-4 border-t-2 border-foreground/30">
+            <div className="border-2 border-foreground/30 p-4 space-y-1">
+              <div className="h-4 w-20 bg-foreground/10 rounded animate-pulse" />
+              <div className="h-10 w-16 bg-foreground/10 rounded animate-pulse" />
+            </div>
+            <div className="border-2 border-foreground/30 p-4 space-y-1">
+              <div className="h-4 w-16 bg-foreground/10 rounded animate-pulse" />
+              <div className="h-10 w-12 bg-foreground/10 rounded animate-pulse" />
+            </div>
+          </div>
+        </div>
+      </div>
+    )
+  }
 
   return (
     <div className="blueprint-card p-6 animate-blueprint-fade relative" style={{ animationDelay: "300ms" }}>

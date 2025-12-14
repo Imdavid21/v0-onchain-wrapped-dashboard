@@ -62,16 +62,17 @@ export interface IBlockchainDataService {
  * Factory function to get the configured data service
  */
 export function getDataService(): IBlockchainDataService {
-  if (process.env.ALCHEMY_API_KEY) {
+  // Check for valid Alchemy key (must be at least 30 characters)
+  if (process.env.ALCHEMY_API_KEY && process.env.ALCHEMY_API_KEY.length >= 30) {
     return new AlchemyDataService()
-  } else if (process.env.GOLDRUSH_API_KEY) {
+  } else if (process.env.GOLDRUSH_API_KEY && process.env.GOLDRUSH_API_KEY.length > 0) {
     return new GoldRushDataService()
-  } else if (process.env.MORALIS_API_KEY) {
+  } else if (process.env.MORALIS_API_KEY && process.env.MORALIS_API_KEY.length > 0) {
     return new MoralisDataService()
-  } else if (process.env.ZERION_API_KEY) {
+  } else if (process.env.ZERION_API_KEY && process.env.ZERION_API_KEY.length > 0) {
     return new ZerionDataService()
   } else {
-    return new AlchemyDataService()
+    return new AlchemyDataService() // Fallback to Alchemy even with invalid key
   }
 }
 

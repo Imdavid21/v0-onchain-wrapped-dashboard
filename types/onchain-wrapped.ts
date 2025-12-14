@@ -39,6 +39,11 @@ export interface TransactionAnalytics {
   transactionsByMonth: MonthlyData[]
   mostActiveDay: DayActivity
   transactionTypes: TransactionTypeBreakdown
+  largestTransaction?: {
+    valueUSD: string
+    type: string
+    hash: string
+  }
 }
 
 export interface TransactionTypeBreakdown {
@@ -166,6 +171,10 @@ export interface WalletTransaction {
   status: "success" | "failed"
   methodId?: string
   functionName?: string
+  transactionType?: string
+  logEvents?: number
+  decoded?: boolean
+  valueUSD?: string
 }
 
 export interface TokenBalance {
@@ -194,6 +203,8 @@ export interface TokenTransfer {
   value: string
   timestamp: number
   transactionHash: string
+  symbol?: string
+  name?: string
 }
 
 export interface NFTTransfer {

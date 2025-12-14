@@ -12,6 +12,7 @@ interface FooterCardProps {
 
 export function FooterCard({ data, address }: FooterCardProps) {
   const [copied, setCopied] = useState(false)
+  const [isDownloading, setIsDownloading] = useState(false)
 
   const shareToTwitter = () => {
     const text =
@@ -25,8 +26,14 @@ export function FooterCard({ data, address }: FooterCardProps) {
     window.open(url, "_blank")
   }
 
-  const downloadReport = () => {
-    const report = `
+  const downloadReport = async () => {
+    setIsDownloading(true)
+
+    try {
+      // Simulate processing time for better UX
+      await new Promise(resolve => setTimeout(resolve, 1000))
+
+      const report = `
 ONCHAIN WRAPPED 2025
 ====================
 Address: ${address || "Unknown"}
@@ -65,13 +72,16 @@ ENGAGEMENT SCORE: ${data.summary?.chainScore || 0}/100
 Generated on: ${new Date().toISOString()}
     `.trim()
 
-    const blob = new Blob([report], { type: "text/plain" })
-    const url = URL.createObjectURL(blob)
-    const a = document.createElement("a")
-    a.href = url
-    a.download = "onchain-wrapped-2025.txt"
-    a.click()
-    URL.revokeObjectURL(url)
+      const blob = new Blob([report], { type: "text/plain" })
+      const url = URL.createObjectURL(blob)
+      const a = document.createElement("a")
+      a.href = url
+      a.download = "onchain-wrapped-2025.txt"
+      a.click()
+      URL.revokeObjectURL(url)
+    } finally {
+      setIsDownloading(false)
+    }
   }
 
   const copyLink = () => {
@@ -118,10 +128,20 @@ Generated on: ${new Date().toISOString()}
           <Button
             variant="outline"
             onClick={downloadReport}
-            className="gap-2 border-2 border-foreground bg-transparent hover:bg-crosshatch uppercase font-bold tracking-wider transition-all duration-300 px-6 py-6"
+            disabled={isDownloading}
+            className="gap-2 border-2 border-foreground bg-transparent hover:bg-crosshatch uppercase font-bold tracking-wider transition-all duration-300 px-6 py-6 disabled:opacity-50 disabled:cursor-not-allowed"
           >
-            <Download className="w-5 h-5" strokeWidth={2.5} />
-            DOWNLOAD
+            {isDownloading ? (
+              <>
+                <div className="w-5 h-5 border-2 border-foreground/30 border-t-foreground rounded-full animate-spin" />
+                GENERATING...
+              </>
+            ) : (
+              <>
+                <Download className="w-5 h-5" strokeWidth={2.5} />
+                DOWNLOAD
+              </>
+            )}
           </Button>
         </div>
       </div>

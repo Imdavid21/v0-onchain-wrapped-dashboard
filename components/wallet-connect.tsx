@@ -17,11 +17,15 @@ export function WalletConnect({ children, onManualAddress }: WalletConnectProps)
   const { disconnect } = useDisconnect()
   const [manualAddress, setManualAddress] = useState("")
   const [hasSubmittedManualAddress, setHasSubmittedManualAddress] = useState(false)
+  const [isSubmitting, setIsSubmitting] = useState(false)
 
-  const handleManualAddressSubmit = () => {
-    if (manualAddress && onManualAddress) {
+  const handleManualAddressSubmit = async () => {
+    if (manualAddress && onManualAddress && !isSubmitting) {
+      setIsSubmitting(true)
       setHasSubmittedManualAddress(true)
       onManualAddress(manualAddress)
+      // Keep loading state for a bit to show processing
+      setTimeout(() => setIsSubmitting(false), 2000)
     }
   }
 
@@ -151,10 +155,19 @@ export function WalletConnect({ children, onManualAddress }: WalletConnectProps)
                 <Button
                   onClick={handleManualAddressSubmit}
                   size="lg"
-                  disabled={!manualAddress}
+                  disabled={!manualAddress || isSubmitting}
                   className="w-full h-12 sm:h-14 text-base sm:text-lg font-black uppercase bg-foreground hover:bg-foreground/90 text-background border-2 border-foreground rounded-xl transition-all duration-300 shadow-[3px_3px_0_0_rgba(0,71,187,0.2)] hover:shadow-[5px_5px_0_0_rgba(0,71,187,0.3)] hover:translate-x-[-2px] hover:translate-y-[-2px] active:shadow-[1px_1px_0_0_rgba(0,71,187,0.2)] active:translate-x-[2px] active:translate-y-[2px] disabled:opacity-30 disabled:cursor-not-allowed disabled:hover:translate-x-0 disabled:hover:translate-y-0 disabled:hover:shadow-[3px_3px_0_0_rgba(0,71,187,0.2)] relative overflow-hidden group"
                 >
-                  <span className="relative z-10">Generate Report</span>
+                  <span className="relative z-10 flex items-center gap-2">
+                    {isSubmitting ? (
+                      <>
+                        <div className="w-4 h-4 border-2 border-background/30 border-t-background rounded-full animate-spin" />
+                        Processing...
+                      </>
+                    ) : (
+                      "Generate Report"
+                    )}
+                  </span>
                   <div className="absolute inset-0 bg-background/10 translate-y-full group-hover:translate-y-0 transition-transform duration-300" />
                 </Button>
 
