@@ -31,7 +31,7 @@ function convertOklchToHex(colorValue: string): string {
   }
 
   if (normalized.startsWith("oklch")) {
-    const match = normalized.match(/oklch$$([\d.]+)\s+[\d.]+\s+[\d.]+$$/)
+    const match = normalized.match(/oklch\(([\d.]+)\s+[\d.]+\s+[\d.]+\)/)
     if (match) {
       const lightness = Number.parseFloat(match[1])
       // Convert lightness (0-1) to RGB grayscale (0-255)
@@ -49,48 +49,53 @@ function convertOklchToHex(colorValue: string): string {
 /**
  * Recursively converts all oklch() colors in an element and its children to hex
  */
+/**
+ * Recursively converts all oklch() colors in an element and its children to hex
+ */
 function convertColorsInElement(element: HTMLElement) {
-  console.log("[v0] Converting colors in element:", element.tagName)
+  // console.log("[v0] Converting colors in element:", element.tagName)
 
   const computedStyle = window.getComputedStyle(element)
 
-  if (computedStyle.backgroundColor) {
-    const bgColor = computedStyle.backgroundColor
-    if (bgColor.includes("oklch")) {
-      const converted = convertOklchToHex(bgColor)
-      element.style.backgroundColor = converted
-      console.log("[v0] Converted background:", bgColor, "->", converted)
-    }
-  }
+  const propertiesToConvert = [
+    "backgroundColor",
+    "color",
+    "borderColor",
+    "borderTopColor",
+    "borderRightColor",
+    "borderBottomColor",
+    "borderLeftColor",
+    "fill",
+    "stroke",
+  ]
 
-  if (computedStyle.color) {
-    const textColor = computedStyle.color
-    if (textColor.includes("oklch")) {
-      const converted = convertOklchToHex(textColor)
-      element.style.color = converted
-      console.log("[v0] Converted text color:", textColor, "->", converted)
-    }
-  }
-
-  if (computedStyle.borderColor) {
-    const borderColor = computedStyle.borderColor
-    if (borderColor.includes("oklch")) {
-      const converted = convertOklchToHex(borderColor)
-      element.style.borderColor = converted
-      console.log("[v0] Converted border:", borderColor, "->", converted)
-    }
-  }
-  ;["borderTopColor", "borderRightColor", "borderBottomColor", "borderLeftColor"].forEach((prop) => {
-    const borderColor = computedStyle[prop as any]
-    if (borderColor && borderColor.includes("oklch")) {
-      const converted = convertOklchToHex(borderColor)
-      ;(element.style as any)[prop] = converted
+  propertiesToConvert.forEach((prop) => {
+    const value = computedStyle[prop as any]
+    if (value && (value.includes("oklch") || value.startsWith("var(--"))) {
+      // For vars, we let the style injection handle it, but for direct values we try to convert
+      if (value.includes("oklch")) {
+        const converted = convertOklchToHex(value)
+          ; (element.style as any)[prop] = converted
+        // console.log(`[v0] Converted ${prop}:`, value, "->", converted)
+      }
     }
   })
 
+  // Handle specific SVG attributes that might not be picked up by style
+  if (element.tagName.toLowerCase() === "svg" || element.tagName.toLowerCase() === "path") {
+    const fill = element.getAttribute("fill")
+    if (fill && fill.includes("oklch")) {
+      element.setAttribute("fill", convertOklchToHex(fill))
+    }
+    const stroke = element.getAttribute("stroke")
+    if (stroke && stroke.includes("oklch")) {
+      element.setAttribute("stroke", convertOklchToHex(stroke))
+    }
+  }
+
   Array.from(element.children).forEach((child) => {
-    if (child instanceof HTMLElement) {
-      convertColorsInElement(child)
+    if (child instanceof HTMLElement || child instanceof SVGElement) {
+      convertColorsInElement(child as HTMLElement)
     }
   })
 }
@@ -101,12 +106,86 @@ function convertColorsInElement(element: HTMLElement) {
 export async function generateWrappedCardImage(cardElement: HTMLElement): Promise<Blob> {
   console.log("[v0] Generating wrapped card image...")
 
+  // Capture all CSS variables from the document root and body
+  // We need to polyfill them because html2canvas has trouble with oklch in variables inside gradients
+  const cssVariables: Record<string, string> = {}
+  const rootStyle = window.getComputedStyle(document.documentElement)
+  const bodyStyle = window.getComputedStyle(document.body)
+
+  // Helper to extract vars
+  const extractVars = (style: CSSStyleDeclaration) => {
+    // iterating over length is checking set properties, but vars might be inherited or defined in sheets
+    // A better way is to iterate known variables if we had a list, or just check the ones we suspect.
+    // Since we can't easily iterate all defined variables in CSSOM without traversing rules,
+    // we will rely on the ones we know exist in globals.css based on our list.
+    // OR: we can iterate specific expected variables for this project.
+    // Given the difficulty of enumerating ALL vars, let's grab the styles directly from the relevant classes if possible,
+    // or better yet, polyfill the critical colors we successfully identitifed in globals.css
+
+    // A more robust approach for this specific issue:
+    // 1. Get the computed values of the variables we use in gradients/backgrounds.
+    const knownVars = [
+      "--background",
+      "--foreground",
+      "--card",
+      "--card-foreground",
+      "--popover",
+      "--popover-foreground",
+      "--primary",
+      "--primary-foreground",
+      "--secondary",
+      "--secondary-foreground",
+      "--muted",
+      "--muted-foreground",
+      "--accent",
+      "--accent-foreground",
+      "--destructive",
+      "--destructive-foreground",
+      "--border",
+      "--input",
+      "--ring",
+      "--chart-1",
+      "--chart-2",
+      "--chart-3",
+      "--chart-4",
+      "--chart-5",
+    ]
+
+    knownVars.forEach((v) => {
+      const val = style.getPropertyValue(v).trim()
+      if (val) cssVariables[v] = val
+    })
+  }
+
+  extractVars(rootStyle)
+  extractVars(bodyStyle)
+
+  // Convert any OKLCH variables to hex
+  Object.keys(cssVariables).forEach((key) => {
+    const val = cssVariables[key]
+    if (val.includes("oklch")) {
+      cssVariables[key] = convertOklchToHex(val)
+      console.log(`[v0] Polyfilled var ${key}: ${val} -> ${cssVariables[key]}`)
+    }
+  })
+
   const clone = cardElement.cloneNode(true) as HTMLElement
-  clone.style.position = "absolute"
+  clone.style.position = "fixed" // Fixed prevents scroll interference
   clone.style.left = "-9999px"
   clone.style.top = "0"
   clone.style.width = cardElement.offsetWidth + "px"
   clone.style.height = cardElement.offsetHeight + "px"
+
+  // Inject the polyfilled variables directly into the clone's style
+  Object.entries(cssVariables).forEach(([key, value]) => {
+    clone.style.setProperty(key, value)
+  })
+
+  // Explicitly set background if it's transparent or using variables that might fail
+  if (!clone.style.background && !clone.style.backgroundColor) {
+    clone.style.backgroundColor = cssVariables["--background"] || "#f9f8f4"
+  }
+
   document.body.appendChild(clone)
 
   try {
@@ -116,14 +195,11 @@ export async function generateWrappedCardImage(cardElement: HTMLElement): Promis
     console.log("[v0] Capturing with html2canvas...")
     const canvas = await html2canvas(clone, {
       scale: 2, // High quality 2x resolution
-      backgroundColor: "#f9f8f4",
-      logging: true, // Enable logging to debug issues
+      backgroundColor: cssVariables["--background"] || "#f9f8f4",
+      logging: false,
       useCORS: true,
       allowTaint: true,
-      imageTimeout: 0,
-      onclone: (clonedDoc) => {
-        console.log("[v0] html2canvas cloned document")
-      },
+      imageTimeout: 10000,
     })
 
     console.log("[v0] Canvas created, converting to blob...")
