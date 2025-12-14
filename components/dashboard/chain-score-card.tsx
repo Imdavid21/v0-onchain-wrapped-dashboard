@@ -158,8 +158,9 @@ export function ChainScoreCard({ data, address, isLoading }: ChainScoreCardProps
             </div>
           </div>
 
-          <div className="grid grid-cols-12 gap-4 pt-8 relative z-20">
-            <div className="col-span-5 border-2 border-foreground/30 rounded-lg p-5 relative bg-background space-y-4">
+          <div className="grid grid-cols-1 lg:grid-cols-12 gap-4 pt-8 relative z-20">
+            {/* Chain Score skeleton */}
+            <div className="col-span-1 lg:col-span-5 border-2 border-foreground/30 rounded-lg p-5 relative bg-background space-y-4">
               <div className="flex items-center justify-between">
                 <div className="w-16 h-16 border-4 border-foreground/30 bg-hatch/50 rounded animate-pulse" />
                 <div className="text-right">
@@ -182,7 +183,7 @@ export function ChainScoreCard({ data, address, isLoading }: ChainScoreCardProps
               <p className="text-xs font-mono opacity-70 border-l-2 border-foreground/30 pl-3 leading-relaxed h-3 w-64 bg-foreground/10 rounded animate-pulse" />
             </div>
 
-            <div className="col-span-7 grid grid-cols-3 gap-3">
+            <div className="col-span-1 lg:col-span-7 grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3">
               {[1, 2, 3, 4, 5, 6, 7, 8, 9].map((index) => (
                 <div
                   key={index}
@@ -214,6 +215,7 @@ export function ChainScoreCard({ data, address, isLoading }: ChainScoreCardProps
       className="blueprint-card rounded-lg p-10 animate-blueprint-fade relative overflow-hidden"
       style={{ animationDelay: "50ms" }}
     >
+      {/* Subtle radial gradient from top-left */}
       <div
         className="absolute inset-0 opacity-[0.15] pointer-events-none z-0"
         style={{
@@ -224,6 +226,7 @@ export function ChainScoreCard({ data, address, isLoading }: ChainScoreCardProps
         }}
       />
 
+      {/* Diagonal subtle gradient sweep */}
       <div
         className="absolute inset-0 opacity-[0.08] pointer-events-none z-0"
         style={{
@@ -233,6 +236,7 @@ export function ChainScoreCard({ data, address, isLoading }: ChainScoreCardProps
         }}
       />
 
+      {/* Asymmetric accent gradients */}
       <div
         className="absolute top-0 right-0 w-1/3 h-2/3 opacity-[0.12] pointer-events-none z-0"
         style={{
@@ -251,7 +255,9 @@ export function ChainScoreCard({ data, address, isLoading }: ChainScoreCardProps
         <div className="relative pb-8">
           <div className="space-y-4">
             <div>
+              {/* Base logo + "base 2025" */}
               <div className="flex items-center gap-4">
+                {/* Base logo */}
                 <div className="h-14 w-auto">
                   <svg
                     viewBox="0 0 1280 323.84"
@@ -263,14 +269,17 @@ export function ChainScoreCard({ data, address, isLoading }: ChainScoreCardProps
                   </svg>
                 </div>
 
+                {/* "2025" text - matched to logo height */}
                 <span className="font-black uppercase tracking-wider leading-none text-7xl">2025</span>
               </div>
 
+              {/* Second line: "Wrapped" - sized to match combined width above */}
               <h1 className="text-8xl font-black uppercase tracking-wider text-outlined-hatched leading-none mt-2">
                 Wrapped
               </h1>
             </div>
 
+            {/* Address badge - aligned with left text, more prominent */}
             {address && (
               <div className="inline-flex border-2 border-foreground px-4 py-2 bg-foreground/10 rounded-lg">
                 <span className="font-mono text-sm font-bold uppercase tracking-wider text-foreground">
@@ -288,13 +297,16 @@ export function ChainScoreCard({ data, address, isLoading }: ChainScoreCardProps
         </div>
       </div>
 
-      <div className="grid grid-cols-12 gap-4 pt-8 relative z-20">
-        <div className="col-span-5 border-2 border-foreground rounded-lg p-5 relative bg-background space-y-4">
+      <div className="grid grid-cols-1 lg:grid-cols-12 gap-4 pt-8 relative z-20">
+        {/* Chain Score - Compact version spans 5 columns */}
+        <div className="col-span-1 lg:col-span-5 border-2 border-foreground rounded-lg p-5 relative bg-background space-y-4">
+          {/* Construction markers */}
           <div className="absolute -top-2 -left-2 w-4 h-4 border-2 border-foreground bg-background rotate-45" />
           <div className="absolute -top-2 -right-2 w-4 h-4 border-2 border-foreground bg-background rotate-45" />
           <div className="absolute -bottom-2 -left-2 w-4 h-4 border-2 border-foreground bg-background rotate-45" />
           <div className="absolute -bottom-2 -right-2 w-4 h-4 border-2 border-foreground bg-background rotate-45" />
 
+          {/* Score icon and label - horizontal layout */}
           <div className="flex items-center justify-between">
             <div className="w-16 h-16 border-4 border-foreground flex items-center justify-center bg-hatch relative">
               <Trophy className="w-8 h-8" strokeWidth={2.5} />
@@ -305,6 +317,7 @@ export function ChainScoreCard({ data, address, isLoading }: ChainScoreCardProps
             <div className="text-right"></div>
           </div>
 
+          {/* Score display - compact */}
           <div className="space-y-1">
             <p className="font-bold uppercase tracking-widest opacity-80 text-lg">ONCHAIN SCORE</p>
             <div className="flex items-end gap-6">
@@ -318,6 +331,7 @@ export function ChainScoreCard({ data, address, isLoading }: ChainScoreCardProps
             </div>
           </div>
 
+          {/* Score bar - compact */}
           <div>
             <div className="h-4 border-2 border-foreground rounded overflow-hidden relative">
               <div
@@ -327,19 +341,20 @@ export function ChainScoreCard({ data, address, isLoading }: ChainScoreCardProps
                 <div className="absolute right-0 top-0 h-full w-1 bg-foreground" />
               </div>
             </div>
-            <div className="flex justify-between mt-1 text-sm font-mono opacity-60">
+            <div className="flex justify-between mt-1 text-xs font-mono opacity-60">
               <span>0</span>
               <span className="opacity-40">SCORE_RANGE</span>
               <span>100</span>
             </div>
           </div>
 
-          <p className="text-sm font-mono opacity-70 border-l-2 border-foreground/30 pl-3 leading-relaxed">
+          {/* Description - compact */}
+          <p className="text-xs font-mono opacity-70 border-l-2 border-foreground/30 pl-3 leading-relaxed">
             Based on transaction frequency, protocol diversity, and network contribution
           </p>
         </div>
 
-        <div className="col-span-7 grid grid-cols-3 gap-3">
+        <div className="col-span-1 lg:col-span-7 grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3">
           {quickStats.map((stat, index) => (
             <div
               key={stat.label}

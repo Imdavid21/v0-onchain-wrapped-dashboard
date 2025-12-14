@@ -8,6 +8,10 @@ import { SummaryCard } from "@/components/dashboard/summary-card"
 import { TimelineCard } from "@/components/dashboard/timeline-card"
 import { FooterCard } from "@/components/dashboard/footer-card"
 import { Button } from "@/components/ui/button"
+import { useEffect } from "react"
+import { saveToLeaderboard } from "@/lib/utils/leaderboard"
+import { useName } from "@coinbase/onchainkit/identity"
+import { base } from "viem/chains"
 
 interface WrappedDashboardProps {
   manualAddress?: string
@@ -19,6 +23,45 @@ export function WrappedDashboard({ manualAddress }: WrappedDashboardProps) {
   const address = manualAddress || connectedAddress
 
   const { data: wrappedData, isLoading, error, refetch } = useWrappedData(address)
+
+  const { data: basename } = useName({
+    address: address as `0x${string}`,
+    chain: base,
+  })
+
+  useEffect(() => {
+    console.log("[v0] useEffect triggered:", {
+      hasWrappedData: !!wrappedData,
+      hasAddress: !!address,
+      chainScore: wrappedData?.summary?.chainScore,
+      basename,
+    })
+
+    if (wrappedData && address && wrappedData.summary?.chainScore !== undefined) {
+      const getSkillLevel = (score: number) => {
+        if (score >= 80) return "Elite"
+        if (score >= 60) return "Skilled"
+        if (score >= 40) return "Active"
+        return "Beginner"
+      }
+
+      const skillLevel = getSkillLevel(wrappedData.summary.chainScore)
+
+      console.log("[v0] Attempting to save to leaderboard...")
+
+      saveToLeaderboard(
+        address,
+        wrappedData.summary.chainScore,
+        skillLevel,
+        wrappedData.transactions?.totalTransactions || 0,
+        Number.parseFloat(wrappedData.transactions?.totalValueTransferredUSD || "0"),
+        wrappedData.summary?.totalDaysActive || 0,
+        basename || undefined,
+      ).catch((error) => {
+        console.error("[v0] Failed to save to leaderboard:", error)
+      })
+    }
+  }, [wrappedData, address, basename])
 
   if (isLoading) {
     return (
@@ -49,7 +92,7 @@ export function WrappedDashboard({ manualAddress }: WrappedDashboardProps) {
           </div>
           <Button
             onClick={() => refetch()}
-            className="mt-6 border-2 border-foreground bg-foreground text-background hover:bg-background hover:text-foreground uppercase font-bold tracking-wider w-auto"
+            className="mt-6 border-2 border-foreground bg-foreground text-background hover:bg-background hover:text-foreground uppercase font-bold tracking-wider"
           >
             RETRY CONNECTION
           </Button>
