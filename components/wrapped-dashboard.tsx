@@ -20,7 +20,6 @@ export function WrappedDashboard({ manualAddress }: WrappedDashboardProps) {
 
   const { data: wrappedData, isLoading, error, refetch } = useWrappedData(address)
 
-
   if (isLoading) {
     return (
       <div className="min-h-screen flex items-center justify-center p-4">
@@ -50,7 +49,7 @@ export function WrappedDashboard({ manualAddress }: WrappedDashboardProps) {
           </div>
           <Button
             onClick={() => refetch()}
-            className="mt-6 border-2 border-foreground bg-foreground text-background hover:bg-background hover:text-foreground uppercase font-bold tracking-wider"
+            className="mt-6 border-2 border-foreground bg-foreground text-background hover:bg-background hover:text-foreground uppercase font-bold tracking-wider w-auto"
           >
             RETRY CONNECTION
           </Button>

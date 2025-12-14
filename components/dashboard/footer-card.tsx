@@ -73,26 +73,30 @@ export function FooterCard({ data, address }: FooterCardProps) {
   }
 
   return (
-    <div className="blueprint-card p-8 animate-blueprint-fade relative" style={{ animationDelay: "700ms" }}>
-      <div className="text-center space-y-6">
+    <div
+      className="blueprint-card p-5 sm:p-6 md:p-8 animate-blueprint-fade relative"
+      style={{ animationDelay: "700ms" }}
+    >
+      <div className="text-center space-y-4 md:space-y-6">
         {/* Title with technical dividers */}
-        <div className="flex items-center gap-4 justify-center">
-          <div className="h-px w-16 bg-foreground" />
-          <h2 className="text-2xl font-black uppercase tracking-wider">SHARE RESULTS</h2>
-          <div className="h-px w-16 bg-foreground" />
+        <div className="flex items-center gap-3 md:gap-4 justify-center">
+          <div className="h-px w-12 md:w-16 bg-foreground" />
+          <h2 className="text-xl md:text-2xl font-black uppercase tracking-wider">SHARE RESULTS</h2>
+          <div className="h-px w-12 md:w-16 bg-foreground" />
         </div>
 
-        <p className="text-sm font-mono uppercase tracking-wider opacity-60">BROADCAST YOUR ONCHAIN ACTIVITY</p>
+        <p className="text-xs md:text-sm font-mono uppercase tracking-wider opacity-60">
+          BROADCAST YOUR ONCHAIN ACTIVITY
+        </p>
 
-        {/* Action buttons with technical styling */}
-        <div className="flex flex-wrap justify-center gap-4">
+        <div className="flex flex-col sm:flex-row flex-wrap justify-center gap-3 md:gap-4">
           <DropdownMenu>
             <DropdownMenuTrigger asChild>
               <Button
                 disabled={isSharing}
-                className="gap-2 border-2 border-foreground bg-foreground text-background hover:bg-background hover:text-foreground uppercase font-bold tracking-wider transition-all duration-300 px-6 py-6"
+                className="gap-2 border-2 border-foreground bg-foreground text-background hover:bg-background hover:text-foreground uppercase font-bold tracking-wider transition-all duration-300 px-5 py-5 md:px-6 md:py-6 w-full sm:w-auto"
               >
-                <Share2 className="w-5 h-5" strokeWidth={2.5} />
+                <Share2 className="w-4 h-4 md:w-5 md:h-5" strokeWidth={2.5} />
                 {isSharing ? "SHARING..." : "SHARE"}
               </Button>
             </DropdownMenuTrigger>
@@ -113,12 +117,12 @@ export function FooterCard({ data, address }: FooterCardProps) {
             variant="outline"
             onClick={handleCopyLink}
             disabled={!address}
-            className="gap-2 border-2 border-foreground bg-transparent hover:bg-crosshatch uppercase font-bold tracking-wider transition-all duration-300 px-6 py-6"
+            className="gap-2 border-2 border-foreground bg-transparent hover:bg-crosshatch uppercase font-bold tracking-wider transition-all duration-300 px-5 py-5 md:px-6 md:py-6 w-full sm:w-auto"
           >
             {copied ? (
-              <Check className="w-5 h-5" strokeWidth={2.5} />
+              <Check className="w-4 h-4 md:w-5 md:h-5" strokeWidth={2.5} />
             ) : (
-              <Share2 className="w-5 h-5" strokeWidth={2.5} />
+              <Share2 className="w-4 h-4 md:w-5 md:h-5" strokeWidth={2.5} />
             )}
             {copied ? "COPIED" : "COPY LINK"}
           </Button>
@@ -128,16 +132,16 @@ export function FooterCard({ data, address }: FooterCardProps) {
               <Button
                 variant="outline"
                 disabled={isDownloading}
-                className="gap-2 border-2 border-foreground bg-transparent hover:bg-crosshatch uppercase font-bold tracking-wider transition-all duration-300 px-6 py-6 disabled:opacity-50 disabled:cursor-not-allowed"
+                className="gap-2 border-2 border-foreground bg-transparent hover:bg-crosshatch uppercase font-bold tracking-wider transition-all duration-300 px-5 py-5 md:px-6 md:py-6 disabled:opacity-50 disabled:cursor-not-allowed w-full sm:w-auto"
               >
                 {isDownloading ? (
                   <>
-                    <div className="w-5 h-5 border-2 border-foreground/30 border-t-foreground rounded-full animate-spin" />
+                    <div className="w-4 h-4 md:w-5 md:h-5 border-2 border-foreground/30 border-t-foreground rounded-full animate-spin" />
                     GENERATING...
                   </>
                 ) : (
                   <>
-                    <Download className="w-5 h-5" strokeWidth={2.5} />
+                    <Download className="w-4 h-4 md:w-5 md:h-5" strokeWidth={2.5} />
                     DOWNLOAD
                   </>
                 )}
@@ -156,7 +160,7 @@ export function FooterCard({ data, address }: FooterCardProps) {
       </div>
 
       {/* Technical footer annotation */}
-      <div className="mt-8 pt-6 border-t-2 border-dashed border-foreground/30 text-center">
+      <div className="mt-6 md:mt-8 pt-4 md:pt-6 border-t-2 border-dashed border-foreground/30 text-center">
         <p className="text-xs font-mono uppercase tracking-widest opacity-40">
           BUILT ON BASE • POWERED BY GOLDRUSH API • GENERATED {new Date().getFullYear()}
         </p>
