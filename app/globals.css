@@ -1,0 +1,428 @@
+@import url("https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@400;500;600;700;800;900&family=JetBrains+Mono:wght@400;700&display=swap");
+@import "tailwindcss";
+@import "tw-animate-css";
+
+@custom-variant dark (&:is(.dark *));
+
+/* Define apple-card utility for backwards compatibility with cached builds */
+@utility apple-card {
+  background-color: rgba(255, 255, 255, 0.5);
+  border: 1px solid rgba(255, 255, 255, 0.1);
+  border-radius: 1rem;
+  backdrop-filter: blur(24px);
+  box-shadow: 0 25px 50px -12px rgba(0, 0, 0, 0.2);
+}
+
+:root {
+  --background: #f9f8f4;
+  --foreground: #0047bb;
+  --card: oklch(1 0 0);
+  --card-foreground: oklch(0.145 0 0);
+  --popover: oklch(1 0 0);
+  --popover-foreground: oklch(0.145 0 0);
+  --primary: oklch(0.205 0 0);
+  --primary-foreground: oklch(0.985 0 0);
+  --secondary: oklch(0.97 0 0);
+  --secondary-foreground: oklch(0.205 0 0);
+  --muted: oklch(0.97 0 0);
+  --muted-foreground: oklch(0.556 0 0);
+  --accent: oklch(0.97 0 0);
+  --accent-foreground: oklch(0.205 0 0);
+  --destructive: oklch(0.577 0.245 27.325);
+  --destructive-foreground: oklch(0.577 0.245 27.325);
+  --border: oklch(0.922 0 0);
+  --input: oklch(0.922 0 0);
+  --ring: oklch(0.708 0 0);
+  --chart-1: oklch(0.646 0.222 41.116);
+  --chart-2: oklch(0.6 0.118 184.704);
+  --chart-3: oklch(0.398 0.07 227.392);
+  --chart-4: oklch(0.828 0.189 84.429);
+  --chart-5: oklch(0.769 0.188 70.08);
+  --radius: 0.625rem;
+  --sidebar: oklch(0.985 0 0);
+  --sidebar-foreground: oklch(0.145 0 0);
+  --sidebar-primary: oklch(0.205 0 0);
+  --sidebar-primary-foreground: oklch(0.985 0 0);
+  --sidebar-accent: oklch(0.97 0 0);
+  --sidebar-accent-foreground: oklch(0.205 0 0);
+  --sidebar-border: oklch(0.922 0 0);
+  --sidebar-ring: oklch(0.708 0 0);
+}
+
+.dark {
+  --background: oklch(0.145 0 0);
+  --foreground: oklch(0.985 0 0);
+  --card: oklch(0.145 0 0);
+  --card-foreground: oklch(0.985 0 0);
+  --popover: oklch(0.145 0 0);
+  --popover-foreground: oklch(0.985 0 0);
+  --primary: oklch(0.985 0 0);
+  --primary-foreground: oklch(0.205 0 0);
+  --secondary: oklch(0.269 0 0);
+  --secondary-foreground: oklch(0.985 0 0);
+  --muted: oklch(0.269 0 0);
+  --muted-foreground: oklch(0.708 0 0);
+  --accent: oklch(0.269 0 0);
+  --accent-foreground: oklch(0.985 0 0);
+  --destructive: oklch(0.396 0.141 25.723);
+  --destructive-foreground: oklch(0.637 0.237 25.331);
+  --border: oklch(0.269 0 0);
+  --input: oklch(0.269 0 0);
+  --ring: oklch(0.439 0 0);
+  --chart-1: oklch(0.488 0.243 264.376);
+  --chart-2: oklch(0.696 0.17 162.48);
+  --chart-3: oklch(0.769 0.188 70.08);
+  --chart-4: oklch(0.627 0.265 303.9);
+  --chart-5: oklch(0.645 0.246 16.439);
+  --sidebar: oklch(0.205 0 0);
+  --sidebar-foreground: oklch(0.985 0 0);
+  --sidebar-primary: oklch(0.488 0.243 264.376);
+  --sidebar-primary-foreground: oklch(0.985 0 0);
+  --sidebar-accent: oklch(0.269 0 0);
+  --sidebar-accent-foreground: oklch(0.985 0 0);
+  --sidebar-border: oklch(0.269 0 0);
+  --sidebar-ring: oklch(0.439 0 0);
+}
+
+@theme inline {
+  /* optional: --font-sans, --font-serif, --font-mono if they are applied in the layout.tsx */
+  --color-background: var(--background);
+  --color-foreground: var(--foreground);
+  --color-card: var(--card);
+  --color-card-foreground: var(--card-foreground);
+  --color-popover: var(--popover);
+  --color-popover-foreground: var(--popover-foreground);
+  --color-primary: var(--primary);
+  --color-primary-foreground: var(--primary-foreground);
+  --color-secondary: var(--secondary);
+  --color-secondary-foreground: var(--secondary-foreground);
+  --color-muted: var(--muted);
+  --color-muted-foreground: var(--muted-foreground);
+  --color-accent: var(--accent);
+  --color-accent-foreground: var(--accent-foreground);
+  --color-destructive: var(--destructive);
+  --color-destructive-foreground: var(--destructive-foreground);
+  --color-border: var(--border);
+  --color-input: var(--input);
+  --color-ring: var(--ring);
+  --color-chart-1: var(--chart-1);
+  --color-chart-2: var(--chart-2);
+  --color-chart-3: var(--chart-3);
+  --color-chart-4: var(--chart-4);
+  --color-chart-5: var(--chart-5);
+  --radius-sm: calc(var(--radius) - 4px);
+  --radius-md: calc(var(--radius) - 2px);
+  --radius-lg: var(--radius);
+  --radius-xl: calc(var(--radius) + 4px);
+  --color-sidebar: var(--sidebar);
+  --color-sidebar-foreground: var(--sidebar-foreground);
+  --color-sidebar-primary: var(--sidebar-primary);
+  --color-sidebar-primary-foreground: var(--sidebar-primary-foreground);
+  --color-sidebar-accent: var(--sidebar-accent);
+  --color-sidebar-accent-foreground: var(--sidebar-accent-foreground);
+  --color-sidebar-border: var(--sidebar-border);
+  --color-sidebar-ring: var(--sidebar-ring);
+}
+
+@layer base {
+  * {
+    @apply border-border outline-ring/50;
+  }
+  body {
+    @apply bg-background text-foreground;
+  }
+}
+
+body {
+  background-color: var(--background);
+  background-image: url("/bg-paper-light.png");
+  background-repeat: repeat;
+  background-blend-mode: multiply;
+  color: var(--foreground);
+  font-family: var(--font-display);
+}
+
+/* ========================================
+   BLUEPRINT THEME - TECHNICAL DRAWING STYLES
+   ======================================== */
+
+/* Cross-Hatching Patterns */
+.bg-hatch {
+  background-image: repeating-linear-gradient(45deg, transparent, transparent 2px, currentColor 2px, currentColor 3px);
+  background-size: 6px 6px;
+}
+
+.bg-crosshatch {
+  background-image: repeating-linear-gradient(45deg, transparent, transparent 2px, currentColor 2px, currentColor 2.5px),
+    repeating-linear-gradient(-45deg, transparent, transparent 2px, currentColor 2px, currentColor 2.5px);
+  background-size: 6px 6px;
+}
+
+.bg-crosshatch-dense {
+  background-image: repeating-linear-gradient(
+      45deg,
+      transparent,
+      transparent 1.5px,
+      currentColor 1.5px,
+      currentColor 2px
+    ), repeating-linear-gradient(-45deg, transparent, transparent 1.5px, currentColor 1.5px, currentColor 2px);
+  background-size: 4px 4px;
+}
+
+.bg-crosshatch-light {
+  background-image: repeating-linear-gradient(45deg, transparent, transparent 3px, currentColor 3px, currentColor 3.5px),
+    repeating-linear-gradient(-45deg, transparent, transparent 3px, currentColor 3px, currentColor 3.5px);
+  background-size: 8px 8px;
+}
+
+/* Sketchy/Hand-Drawn Border Effects */
+.border-sketchy {
+  border: 2px solid currentColor;
+  position: relative;
+}
+
+.border-sketchy::before {
+  content: "";
+  position: absolute;
+  top: -5px;
+  left: -5px;
+  right: -5px;
+  bottom: -5px;
+  border: 1px solid currentColor;
+  pointer-events: none;
+  opacity: 0.4;
+}
+
+.border-sketchy::after {
+  content: "";
+  position: absolute;
+  top: 2px;
+  left: 2px;
+  right: 2px;
+  bottom: 2px;
+  border: 1px solid currentColor;
+  pointer-events: none;
+  opacity: 0.3;
+}
+
+.border-double-thick {
+  border-style: double;
+  border-width: 6px;
+}
+
+.border-technical {
+  border: 2px solid currentColor;
+  position: relative;
+  box-shadow: 3px 3px 0 0 currentColor, 3px 3px 0 1px rgba(0, 0, 0, 0.1);
+}
+
+/* Construction/Guide Lines */
+.guide-line-h::before {
+  content: "";
+  position: absolute;
+  left: -100vw;
+  right: -100vw;
+  top: 0;
+  height: 1px;
+  border-top: 1px dashed currentColor;
+  opacity: 0.2;
+  pointer-events: none;
+}
+
+.guide-line-v::before {
+  content: "";
+  position: absolute;
+  top: -100vh;
+  bottom: -100vh;
+  left: 0;
+  width: 1px;
+  border-left: 1px dashed currentColor;
+  opacity: 0.2;
+  pointer-events: none;
+}
+
+.guide-top::before {
+  content: "";
+  position: absolute;
+  top: -20px;
+  left: -10px;
+  right: -10px;
+  height: 1px;
+  border-top: 1px dotted currentColor;
+  opacity: 0.25;
+  pointer-events: none;
+}
+
+.guide-bottom::after {
+  content: "";
+  position: absolute;
+  bottom: -20px;
+  left: -10px;
+  right: -10px;
+  height: 1px;
+  border-top: 1px dotted currentColor;
+  opacity: 0.25;
+  pointer-events: none;
+}
+
+.guide-corners::before,
+.guide-corners::after {
+  content: "";
+  position: absolute;
+  width: 12px;
+  height: 12px;
+  border: 1px solid currentColor;
+  opacity: 0.3;
+  pointer-events: none;
+}
+
+.guide-corners::before {
+  top: -8px;
+  left: -8px;
+  border-right: none;
+  border-bottom: none;
+}
+
+.guide-corners::after {
+  bottom: -8px;
+  right: -8px;
+  border-left: none;
+  border-top: none;
+}
+
+/* Typography Effects */
+.text-outlined {
+  color: transparent;
+  -webkit-text-stroke: 2px var(--foreground);
+  text-stroke: 2px var(--foreground);
+  paint-order: stroke fill;
+}
+
+.text-outlined-hatched {
+  position: relative;
+  color: transparent;
+  -webkit-text-stroke: 2px var(--foreground);
+  text-stroke: 2px var(--foreground);
+  background: repeating-linear-gradient(
+    45deg,
+    var(--foreground),
+    var(--foreground) 1px,
+    transparent 1px,
+    transparent 4px
+  );
+  -webkit-background-clip: text;
+  background-clip: text;
+}
+
+.text-stencil {
+  color: var(--foreground);
+  text-shadow: 0 1px 0 var(--background), 0 -1px 0 var(--background), 3px 0 0 rgba(0, 0, 0, 0.1);
+  letter-spacing: 0.05em;
+}
+
+.text-annotation {
+  font-family: var(--font-mono);
+  font-size: 0.75rem;
+  text-transform: uppercase;
+  letter-spacing: 0.1em;
+  font-weight: 700;
+  position: relative;
+}
+
+.text-annotation::before {
+  content: "→ ";
+  opacity: 0.5;
+}
+
+/* Blueprint Card */
+.blueprint-card {
+  background-color: rgba(249, 248, 244, 0.95);
+  border: 3px solid var(--foreground);
+  position: relative;
+  box-shadow: 5px 5px 0 0 rgba(0, 71, 187, 0.2);
+}
+
+.blueprint-card::before {
+  content: "";
+  position: absolute;
+  inset: -8px;
+  border: 1px solid var(--foreground);
+  opacity: 0.3;
+  pointer-events: none;
+}
+
+/* Dimension Lines */
+.dimension-line {
+  position: relative;
+}
+
+.dimension-line::before,
+.dimension-line::after {
+  content: "";
+  position: absolute;
+  background: currentColor;
+  opacity: 0.3;
+}
+
+.dimension-line::before {
+  width: 100%;
+  height: 1px;
+  top: 50%;
+  left: 0;
+}
+
+.dimension-line::after {
+  width: 6px;
+  height: 6px;
+  top: 50%;
+  left: 50%;
+  transform: translate(-50%, -50%) rotate(45deg);
+  border: 1px solid currentColor;
+}
+
+/* Animations */
+@keyframes blueprint-fade-in {
+  from {
+    opacity: 0;
+    transform: translateY(20px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+@keyframes draw-line {
+  from {
+    stroke-dashoffset: 1000;
+  }
+  to {
+    stroke-dashoffset: 0;
+  }
+}
+
+@keyframes pulse-glow {
+  0%,
+  100% {
+    opacity: 1;
+    transform: scale(1);
+  }
+  50% {
+    opacity: 0.6;
+    transform: scale(1.05);
+  }
+}
+
+.animate-blueprint-fade {
+  animation: blueprint-fade-in 0.8s ease-out forwards;
+  opacity: 0;
+}
+
+.animate-draw {
+  stroke-dasharray: 1000;
+  animation: draw-line 2s ease-out forwards;
+}
+
+.animate-pulse-glow {
+  animation: pulse-glow 3s ease-in-out infinite;
+}
