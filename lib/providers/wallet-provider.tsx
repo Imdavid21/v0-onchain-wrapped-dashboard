@@ -2,12 +2,12 @@
 
 import type { ReactNode } from "react"
 import { WagmiProvider, createConfig, http } from "wagmi"
-import { base } from "wagmi/chains"
+import { base, mainnet } from "wagmi/chains"
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query"
 import { injected } from "wagmi/connectors"
 
 const config = createConfig({
-  chains: [base],
+  chains: [base, mainnet],
   connectors: [
     injected({
       target: "metaMask",
@@ -15,6 +15,7 @@ const config = createConfig({
   ],
   transports: {
     [base.id]: http(),
+    [mainnet.id]: http(),
   },
 })
 
