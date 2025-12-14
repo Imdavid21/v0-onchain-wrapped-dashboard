@@ -3,7 +3,9 @@
 import { useState } from "react"
 import type { WrappedData } from "@/types/onchain-wrapped"
 import { Button } from "@/components/ui/button"
-import { Share2, Download, Twitter, Check } from "lucide-react"
+import { Share2, Download, Check } from "lucide-react"
+import { downloadWrappedCard, shareToTwitter, shareToFarcaster, shareToBaseApp, copyDeepLink } from "@/lib/utils/share"
+import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from "@/components/ui/dropdown-menu"
 
 interface FooterCardProps {
   data: WrappedData
@@ -13,81 +15,61 @@ interface FooterCardProps {
 export function FooterCard({ data, address }: FooterCardProps) {
   const [copied, setCopied] = useState(false)
   const [isDownloading, setIsDownloading] = useState(false)
+  const [isSharing, setIsSharing] = useState(false)
 
-  const shareToTwitter = () => {
-    const text =
-      `My Onchain Wrapped 2025 on Base:\n\n` +
-      `${data.transactions?.totalTransactions || 0} transactions\n` +
-      `${data.summary?.totalDaysActive || 0} active days\n` +
-      `Chain score: ${data.summary?.chainScore || 0}/100\n\n` +
-      `Check yours at onchainwrapped.xyz`
-
-    const url = `https://twitter.com/intent/tweet?text=${encodeURIComponent(text)}`
-    window.open(url, "_blank")
-  }
-
-  const downloadReport = async () => {
+  const handleDownload = async () => {
     setIsDownloading(true)
-
     try {
-      // Simulate processing time for better UX
-      await new Promise(resolve => setTimeout(resolve, 1000))
-
-      const report = `
-ONCHAIN WRAPPED 2025
-====================
-Address: ${address || "Unknown"}
-
-SUMMARY
--------
-Total Transactions: ${data.transactions?.totalTransactions || 0}
-Successful: ${data.transactions?.successfulTransactions || 0}
-Failed: ${data.transactions?.failedTransactions || 0}
-Active Days: ${data.summary?.totalDaysActive || 0}
-Longest Streak: ${data.summary?.longestStreakDays || 0} days
-
-VOLUME
-------
-Total Transferred: $${data.transactions?.totalValueTransferredUSD || 0}
-Gas Spent (ETH): ${data.summary?.totalGasSpentETH || 0}
-Gas Spent (USD): $${data.summary?.totalGasSpentUSD || 0}
-
-TOKENS
-------
-Unique Tokens: ${data.tokens?.uniqueTokensInteracted || 0}
-Favorite: ${data.tokens?.favoriteToken?.symbol || "N/A"}
-
-NFTs
-----
-Minted: ${data.nfts?.totalNFTsMinted || 0}
-Collections: ${data.nfts?.uniqueCollectionsOwned || 0}
-
-DEFI
-----
-Protocols Used: ${data.defi?.totalProtocolsUsed || 0}
-Risk Profile: ${data.defi?.riskProfile || "N/A"}
-
-ENGAGEMENT SCORE: ${data.summary?.chainScore || 0}/100
-
-Generated on: ${new Date().toISOString()}
-    `.trim()
-
-      const blob = new Blob([report], { type: "text/plain" })
-      const url = URL.createObjectURL(blob)
-      const a = document.createElement("a")
-      a.href = url
-      a.download = "onchain-wrapped-2025.txt"
-      a.click()
-      URL.revokeObjectURL(url)
+      await downloadWrappedCard(address)
+    } catch (error) {
+      console.error("[v0] Download failed:", error)
+      alert("Failed to download card. Please try again.")
     } finally {
       setIsDownloading(false)
     }
   }
 
-  const copyLink = () => {
-    navigator.clipboard.writeText(window.location.href)
-    setCopied(true)
-    setTimeout(() => setCopied(false), 2000)
+  const handleShareToTwitter = async () => {
+    setIsSharing(true)
+    try {
+      await shareToTwitter(data, address)
+    } catch (error) {
+      console.error("[v0] Twitter share failed:", error)
+    } finally {
+      setIsSharing(false)
+    }
+  }
+
+  const handleShareToFarcaster = async () => {
+    setIsSharing(true)
+    try {
+      await shareToFarcaster(data, address)
+    } catch (error) {
+      console.error("[v0] Farcaster share failed:", error)
+    } finally {
+      setIsSharing(false)
+    }
+  }
+
+  const handleShareToBaseApp = async () => {
+    setIsSharing(true)
+    try {
+      await shareToBaseApp(data, address)
+    } catch (error) {
+      console.error("[v0] Base App share failed:", error)
+    } finally {
+      setIsSharing(false)
+    }
+  }
+
+  const handleCopyLink = async () => {
+    if (!address) return
+
+    const success = await copyDeepLink(address)
+    if (success) {
+      setCopied(true)
+      setTimeout(() => setCopied(false), 2000)
+    }
   }
 
   return (
@@ -104,17 +86,33 @@ Generated on: ${new Date().toISOString()}
 
         {/* Action buttons with technical styling */}
         <div className="flex flex-wrap justify-center gap-4">
-          <Button
-            onClick={shareToTwitter}
-            className="gap-2 border-2 border-foreground bg-foreground text-background hover:bg-background hover:text-foreground uppercase font-bold tracking-wider transition-all duration-300 px-6 py-6"
-          >
-            <Twitter className="w-5 h-5" strokeWidth={2.5} />
-            SHARE ON X
-          </Button>
+          <DropdownMenu>
+            <DropdownMenuTrigger asChild>
+              <Button
+                disabled={isSharing}
+                className="gap-2 border-2 border-foreground bg-foreground text-background hover:bg-background hover:text-foreground uppercase font-bold tracking-wider transition-all duration-300 px-6 py-6"
+              >
+                <Share2 className="w-5 h-5" strokeWidth={2.5} />
+                {isSharing ? "SHARING..." : "SHARE"}
+              </Button>
+            </DropdownMenuTrigger>
+            <DropdownMenuContent align="center" className="w-48">
+              <DropdownMenuItem onClick={handleShareToTwitter}>
+                <span className="font-bold">X (Twitter)</span>
+              </DropdownMenuItem>
+              <DropdownMenuItem onClick={handleShareToFarcaster}>
+                <span className="font-bold">Farcaster</span>
+              </DropdownMenuItem>
+              <DropdownMenuItem onClick={handleShareToBaseApp}>
+                <span className="font-bold">Base App</span>
+              </DropdownMenuItem>
+            </DropdownMenuContent>
+          </DropdownMenu>
 
           <Button
             variant="outline"
-            onClick={copyLink}
+            onClick={handleCopyLink}
+            disabled={!address}
             className="gap-2 border-2 border-foreground bg-transparent hover:bg-crosshatch uppercase font-bold tracking-wider transition-all duration-300 px-6 py-6"
           >
             {copied ? (
@@ -127,7 +125,7 @@ Generated on: ${new Date().toISOString()}
 
           <Button
             variant="outline"
-            onClick={downloadReport}
+            onClick={handleDownload}
             disabled={isDownloading}
             className="gap-2 border-2 border-foreground bg-transparent hover:bg-crosshatch uppercase font-bold tracking-wider transition-all duration-300 px-6 py-6 disabled:opacity-50 disabled:cursor-not-allowed"
           >

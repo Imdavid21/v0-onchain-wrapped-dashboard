@@ -50,6 +50,9 @@ export class WrappedAnalytics {
 
     // Calculate chain score with all analytics data
     summary.chainScore = this.calculateChainScore({
+      walletAddress: address,
+      timeRange,
+      summary,
       transactions: transactionAnalytics,
       tokens: tokenAnalytics,
       nfts: nftAnalytics,
@@ -107,7 +110,7 @@ export class WrappedAnalytics {
         largestTransaction: {
           valueUSD: "0.00",
           type: "no transactions",
-          hash: ""
+          hash: "",
         },
       }
     }
@@ -224,7 +227,7 @@ export class WrappedAnalytics {
 
     // First, look for transactions with actual ETH value (transfers of ETH)
     const ethTransactions = transactions
-      .filter(tx => tx.value && tx.value !== "0")
+      .filter((tx) => tx.value && tx.value !== "0")
       .sort((a, b) => Number(BigInt(b.value || "0") - BigInt(a.value || "0")))
 
     if (ethTransactions.length > 0) {
@@ -235,13 +238,13 @@ export class WrappedAnalytics {
       largestTransaction = {
         valueUSD: valueUSD.toFixed(2),
         type: "ETH transfer",
-        hash: tx.hash
+        hash: tx.hash,
       }
     } else {
       // Fall back to gas cost for contract calls (most common case)
       // Sort by gas cost (gasPrice * gasUsed) to find most expensive transaction
       const gasTransactions = transactions
-        .filter(tx => tx.gasUsed && tx.gasPrice && tx.gasUsed !== "0" && tx.gasPrice !== "0")
+        .filter((tx) => tx.gasUsed && tx.gasPrice && tx.gasUsed !== "0" && tx.gasPrice !== "0")
         .sort((a, b) => {
           const aCost = BigInt(a.gasPrice || "0") * BigInt(a.gasUsed || "0")
           const bCost = BigInt(b.gasPrice || "0") * BigInt(b.gasUsed || "0")
@@ -256,7 +259,7 @@ export class WrappedAnalytics {
         largestTransaction = {
           valueUSD: gasCostUSD.toFixed(2),
           type: tx.functionName || "contract call",
-          hash: tx.hash
+          hash: tx.hash,
         }
       }
     }
@@ -267,7 +270,7 @@ export class WrappedAnalytics {
       largestTransaction = {
         valueUSD: "0.00",
         type: tx.functionName || "transaction",
-        hash: tx.hash
+        hash: tx.hash,
       }
     }
 
@@ -284,15 +287,21 @@ export class WrappedAnalytics {
     }
   }
 
-  computeTokenAnalytics(transfers: TokenTransfer[], address: string, transactions?: WalletTransaction[]): TokenAnalytics {
+  computeTokenAnalytics(
+    transfers: TokenTransfer[],
+    address: string,
+    transactions?: WalletTransaction[],
+  ): TokenAnalytics {
     // If no dedicated token transfers but we have transactions, try to extract token info
     let processedTransfers = transfers
     if (transfers.length === 0 && transactions) {
       // Create synthetic token transfers from transactions with token_transfer type
-      const tokenTransactions = transactions.filter(tx => tx.transactionType === "token_transfer" || tx.functionName === "token_transfer")
+      const tokenTransactions = transactions.filter(
+        (tx) => tx.transactionType === "token_transfer" || tx.functionName === "token_transfer",
+      )
       if (tokenTransactions.length > 0) {
         // Create a synthetic transfer for each token transaction
-        processedTransfers = tokenTransactions.map(tx => ({
+        processedTransfers = tokenTransactions.map((tx) => ({
           contractAddress: "0x0000000000000000000000000000000000000000", // Unknown token
           from: tx.from,
           to: tx.to,
@@ -300,7 +309,7 @@ export class WrappedAnalytics {
           timestamp: tx.timestamp,
           transactionHash: tx.hash,
           symbol: "TOKEN", // Placeholder
-          name: "Token"
+          name: "Token",
         }))
       }
     }
@@ -331,7 +340,7 @@ export class WrappedAnalytics {
           count: 0,
           volume: BigInt(0),
           symbol: transfer.symbol || "TOKEN",
-          name: transfer.name || "Token"
+          name: transfer.name || "Token",
         }
       }
       tokenData[key].count++
@@ -443,7 +452,7 @@ export class WrappedAnalytics {
         // Contract interactions (not simple transfers)
         (!tx.methodId || tx.methodId !== "0x") &&
         // Not failed transactions
-        tx.status === "success"
+        tx.status === "success",
     )
 
     const protocols: Record<string, { count: number; volume: bigint }> = {}
@@ -470,8 +479,8 @@ export class WrappedAnalytics {
 
     // Calculate total value swapped from swap transactions
     const totalValueSwapped = transactions
-      .filter(tx => tx.transactionType === "swap")
-      .reduce((sum, tx) => sum + parseFloat(tx.valueUSD || "0"), 0)
+      .filter((tx) => tx.transactionType === "swap")
+      .reduce((sum, tx) => sum + Number.parseFloat(tx.valueUSD || "0"), 0)
       .toFixed(2)
 
     const riskProfile = defiTxs.length > 50 ? "aggressive" : defiTxs.length > 20 ? "moderate" : "conservative"
@@ -502,7 +511,7 @@ export class WrappedAnalytics {
       "0x50c5725949a6f0c72e6c4a641f24049a917db0cb": "Dai Stablecoin",
       "0x2ae3f1ec7f1f5012cfeab0185bfc7aa3cf0dec22": "Coinbase Wrapped Staked ETH",
       "0x9c4ec768c28520b50860ea7a15bd7213a9ff58bf": "Tether USD",
-      "0x4ed4e862860bed51a9570b96d89af5e1b0efefed": "Degen",
+      "0x4ed4e862860bed51a957e4664a9801593f98d1c5": "Degen",
       "0x0b3e328455c4059eeb9e3f84b5543f74e24e7e1b": "Balancer",
       "0xba12222222228d8ba445958a75a0704d566bf2c8": "Balancer Vault",
       "0x8f8ef111b67c04eb1641f5ff19eeeb150cf7c550": "Compound",
@@ -550,9 +559,9 @@ export class WrappedAnalytics {
 
     const name = this.getProtocolName(address).toLowerCase()
 
-    if (dexes.some(dex => name.includes(dex))) return "DEX"
-    if (lending.some(lend => name.includes(lend))) return "Lending"
-    if (staking.some(stake => name.includes(stake))) return "Staking"
+    if (dexes.some((dex) => name.includes(dex))) return "DEX"
+    if (lending.some((lend) => name.includes(lend))) return "Lending"
+    if (staking.some((stake) => name.includes(stake))) return "Staking"
 
     return "DeFi"
   }
@@ -720,65 +729,198 @@ export class WrappedAnalytics {
   }
 
   calculateChainScore(data: Partial<OnchainWrappedData>): number {
-    let score = 0
-
-    // Base score for having any onchain activity
-    if (data.transactions && data.transactions.totalTransactions > 0) {
-      score += 5 // Just being onchain gives you 5 points
+    // Network percentile baselines (these would ideally come from a database)
+    // For now using reasonable estimates for Base network
+    const NETWORK_PERCENTILES = {
+      p10_tx_value: 0.001, // ETH
+      p20_tx_value: 0.01,
+      p75_tx_count: 50,
     }
 
-    // Transaction activity (25 points max)
+    // === HARD PRE-FILTERS ===
+
+    // 1. Wallet Age Floor
+    let walletAgePenalty = 1.0
+    if (data.summary?.firstTransactionDate) {
+      const walletAgedays = Math.floor(
+        (Date.now() - data.summary.firstTransactionDate.getTime()) / (1000 * 60 * 60 * 24),
+      )
+      if (walletAgedays < 30) {
+        walletAgePenalty = 0.2 // Cap at 20% of score
+      }
+    }
+
+    // 2. Concentration Penalty
+    let concentrationPenalty = 1.0
+    const totalTx = data.transactions?.totalTransactions || 0
+    const totalVolume = Number.parseFloat(data.transactions?.totalValueTransferredUSD || "0")
+
+    if (data.defi?.topProtocols && data.defi.topProtocols.length > 0) {
+      const topProtocolTx = data.defi.topProtocols[0]?.interactionCount || 0
+      const topProtocolVolume = Number.parseFloat(data.defi.topProtocols[0]?.totalVolumeUSD || "0")
+
+      if (totalTx > 0 && (topProtocolTx / totalTx > 0.7 || topProtocolVolume / totalVolume > 0.7)) {
+        concentrationPenalty = 0.75
+      }
+    }
+
+    // 3. Wash Spam Filter
+    let washSpamPenalty = 1.0
+    const transactions = data.transactions?.totalTransactions || 0
+    // Calculate median tx value (simplified - would need full tx list for true median)
+    const avgTxValue = totalVolume / Math.max(1, transactions)
+
+    if (avgTxValue < NETWORK_PERCENTILES.p10_tx_value && transactions > NETWORK_PERCENTILES.p75_tx_count) {
+      washSpamPenalty = 0.6
+    }
+
+    // === SCORE COMPONENTS ===
+
+    const componentScores = {
+      consistency: 0,
+      intent: 0,
+      gravity: 0,
+      breadth: 0,
+      cost: 0,
+      social: 0,
+    }
+
+    // 1. CONSISTENCY OVER TIME (25 points)
+    if (data.summary) {
+      const activeDays = data.summary.totalDaysActive || 0
+      const longestStreak = data.summary.longestStreakDays || 0
+
+      // Active days: 18 points max (log scale)
+      const activeDaysScore = Math.min(18, Math.log10(activeDays + 1) * 6)
+
+      // Longest streak: 7 points max (log scale)
+      const streakScore = Math.min(7, Math.log10(longestStreak + 1) * 3)
+
+      componentScores.consistency = activeDaysScore + streakScore
+    }
+
+    // 2. TRANSACTION INTENT (20 points)
     if (data.transactions) {
       const txCount = data.transactions.totalTransactions
-      if (txCount >= 1) score += 5    // First transaction
-      if (txCount >= 5) score += 5    // Regular user
-      if (txCount >= 20) score += 5   // Active user
-      if (txCount >= 50) score += 5   // Power user
-      if (txCount >= 100) score += 5  // Whale
+      const medianTxValue = totalVolume / Math.max(1, txCount) // Simplified median
+
+      // Log-scaled tx count percentile (assume percentile = log scale)
+      const txCountPercentile = Math.min(1, Math.log10(txCount + 1) / Math.log10(1000))
+
+      // Median tx value percentile (relative to network baseline)
+      const medianValuePercentile = Math.min(1, medianTxValue / 100) // Simplified
+
+      let intentScore = 0.6 * txCountPercentile * 20 + 0.4 * medianValuePercentile * 20
+
+      // Hard rule: cap at 8 points if median value < p20
+      if (medianTxValue < NETWORK_PERCENTILES.p20_tx_value) {
+        intentScore = Math.min(8, intentScore)
+      }
+
+      componentScores.intent = intentScore
     }
 
-    // Token interaction (20 points max)
-    if (data.tokens) {
-      const uniqueTokens = data.tokens.uniqueTokensInteracted || 0
-      const tokenTransfers = data.tokens.totalTokensReceived + data.tokens.totalTokensSent
+    // 3. ECONOMIC GRAVITY (15 points)
+    if (data.transactions) {
+      const totalVolumeUSD = Number.parseFloat(data.transactions.totalValueTransferredUSD || "0")
+      const biggestTxUSD = Number.parseFloat(data.transactions.largestTransaction?.valueUSD || "0")
 
-      if (uniqueTokens >= 1) score += 5   // Interacted with tokens
-      if (uniqueTokens >= 3) score += 5   // Diverse token holder
-      if (tokenTransfers >= 10) score += 5 // Active trader
-      if (tokenTransfers >= 50) score += 5 // Frequent trader
+      // Total volume: 9 points max (log scale percentile)
+      const volumeScore = Math.min(9, (Math.log10(totalVolumeUSD + 1) / Math.log10(1000000)) * 9)
+
+      // Biggest transaction: 6 points max (log scale percentile)
+      const bigTxScore = Math.min(6, (Math.log10(biggestTxUSD + 1) / Math.log10(100000)) * 6)
+
+      componentScores.gravity = volumeScore + bigTxScore
     }
 
-    // NFT activity (20 points max)
-    if (data.nfts) {
-      const collections = data.nfts.uniqueCollectionsOwned || 0
-      const nftActivity = data.nfts.totalNFTsMinted + data.nfts.totalNFTsReceived + data.nfts.totalNFTsSent
-
-      if (collections >= 1) score += 5      // NFT owner
-      if (collections >= 3) score += 5      // Collector
-      if (nftActivity >= 5) score += 5      // Active in NFTs
-      if (nftActivity >= 20) score += 5     // NFT enthusiast
-    }
-
-    // DeFi participation (15 points max)
+    // 4. PROTOCOL BREADTH (15 points)
     if (data.defi) {
-      const protocols = data.defi.totalProtocolsUsed || 0
-      const defiActivity = data.defi.totalValueSwapped ? parseFloat(data.defi.totalValueSwapped) : 0
+      const protocols = data.defi.topProtocols || []
+      const categories = new Set<string>()
 
-      if (protocols >= 1) score += 5      // DeFi user
-      if (protocols >= 3) score += 5      // DeFi explorer
-      if (defiActivity >= 1000) score += 5 // Significant DeFi activity
+      protocols.forEach((p) => {
+        if (p.category) {
+          categories.add(p.category.toLowerCase())
+        }
+      })
+
+      // Max 3 points per category, 15 points total
+      componentScores.breadth = Math.min(15, categories.size * 3)
     }
 
-    // Social engagement (15 points max)
+    // 5. NETWORK COST CONTRIBUTION (15 points)
+    if (data.summary && data.transactions) {
+      const gasSpent = Number.parseFloat(data.summary.totalGasSpentUSD || "0")
+      const totalVolume = Number.parseFloat(data.transactions.totalValueTransferredUSD || "0")
+
+      // Gas spent percentile: up to 9 points
+      const gasPercentile = Math.min(1, Math.log10(gasSpent + 1) / Math.log10(1000))
+      const gasScore = gasPercentile * 9
+
+      // Gas efficiency (volume per gas): up to 6 points
+      const efficiency = totalVolume / Math.max(0.01, gasSpent)
+      const efficiencyScore = Math.min(6, Math.log10(efficiency + 1) * 2)
+
+      componentScores.cost = gasScore + efficiencyScore
+    }
+
+    // 6. SOCIAL GRAPH REALITY (10 points)
     if (data.social) {
-      const interactions = data.social.uniqueWalletsInteractedWith || 0
+      const uniqueWallets = data.social.uniqueWalletsInteractedWith || 0
+      const topInteractions = data.social.topRecipients || []
 
-      if (interactions >= 1) score += 5   // Has interacted with others
-      if (interactions >= 5) score += 5   // Social user
-      if (interactions >= 20) score += 5  // Social butterfly
+      // Base score from unique wallets (log scale)
+      let socialScore = Math.min(10, Math.log10(uniqueWallets + 1) * 3)
+
+      // Penalty for repeat counterparty concentration
+      if (topInteractions.length > 0 && uniqueWallets > 0) {
+        const topInteractionCount = topInteractions[0]?.interactionCount || 0
+        const repeatRatio = topInteractionCount / uniqueWallets
+
+        if (repeatRatio > 0.6) {
+          socialScore *= 1 - (repeatRatio - 0.6) * 2 // Decay penalty
+        }
+      }
+
+      componentScores.social = Math.max(0, socialScore)
     }
 
-    return Math.min(100, Math.max(0, Math.round(score)))
+    // Sum all components
+    let rawScore = Object.values(componentScores).reduce((a, b) => a + b, 0)
+
+    // === SCORE STABILIZERS ===
+
+    // Inactivity Decay
+    if (data.summary?.lastTransactionDate) {
+      const daysSinceActivity = Math.floor(
+        (Date.now() - data.summary.lastTransactionDate.getTime()) / (1000 * 60 * 60 * 24),
+      )
+
+      if (daysSinceActivity > 30) {
+        const decayFactor = Math.min(0.15, ((daysSinceActivity - 30) / 365) * 0.15)
+        rawScore *= 1 - decayFactor
+      }
+    }
+
+    // Apply all penalties
+    let finalScore = rawScore * walletAgePenalty * concentrationPenalty * washSpamPenalty
+
+    // Clamp to 0-100
+    finalScore = Math.min(100, Math.max(0, Math.round(finalScore)))
+
+    console.log("[v0] Score calculation:", {
+      components: componentScores,
+      rawScore,
+      penalties: {
+        walletAge: walletAgePenalty,
+        concentration: concentrationPenalty,
+        washSpam: washSpamPenalty,
+      },
+      finalScore,
+    })
+
+    return finalScore
   }
 }
 
@@ -875,7 +1017,7 @@ export async function computeWrappedAnalytics(rawData: any): Promise<OnchainWrap
         largestTransaction: {
           valueUSD: "0.00",
           type: "no transactions",
-          hash: ""
+          hash: "",
         },
       },
       tokens: {

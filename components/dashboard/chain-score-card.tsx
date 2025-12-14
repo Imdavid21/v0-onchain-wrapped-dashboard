@@ -2,7 +2,7 @@
 
 import { useEffect, useState } from "react"
 import type { WrappedData } from "@/types/onchain-wrapped"
-import { Trophy, TrendingUp, Activity, Flame, Calendar, ArrowDownRight, Zap, Users, DollarSign, Repeat } from "lucide-react"
+import { Trophy, TrendingUp, Activity, Flame, Calendar, ArrowDownRight, Zap, Users, DollarSign } from "lucide-react"
 
 interface ChainScoreCardProps {
   data: WrappedData
@@ -13,7 +13,6 @@ interface ChainScoreCardProps {
 export function ChainScoreCard({ data, address, isLoading }: ChainScoreCardProps) {
   const [animatedScore, setAnimatedScore] = useState(0)
   const chainScore = data.summary?.chainScore || 0
-
 
   const formatAddress = (addr: string) => `${addr.slice(0, 6)}...${addr.slice(-4)}`
 
@@ -128,7 +127,10 @@ export function ChainScoreCard({ data, address, isLoading }: ChainScoreCardProps
 
   if (isLoading) {
     return (
-      <div className="blueprint-card rounded-lg p-10 animate-blueprint-fade relative overflow-hidden" style={{ animationDelay: "50ms" }}>
+      <div
+        className="blueprint-card rounded-lg p-10 animate-blueprint-fade relative overflow-hidden"
+        style={{ animationDelay: "50ms" }}
+      >
         <div className="relative z-10 space-y-8">
           <div className="relative pb-8">
             <div className="space-y-4">
@@ -170,7 +172,10 @@ export function ChainScoreCard({ data, address, isLoading }: ChainScoreCardProps
 
             <div className="col-span-1 lg:col-span-7 grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3">
               {[1, 2, 3, 4, 5, 6, 7, 8, 9].map((index) => (
-                <div key={index} className="border-2 border-foreground/30 rounded-lg p-4 bg-background hover:bg-hatch/30 transition-all relative group">
+                <div
+                  key={index}
+                  className="border-2 border-foreground/30 rounded-lg p-4 bg-background hover:bg-hatch/30 transition-all relative group"
+                >
                   <div className="absolute left-0 top-0 bottom-0 w-1 bg-foreground/20 group-hover:bg-foreground/40 transition-colors" />
                   <div className="flex flex-col gap-2 pl-2">
                     <div className="flex items-center gap-2">
@@ -193,6 +198,7 @@ export function ChainScoreCard({ data, address, isLoading }: ChainScoreCardProps
 
   return (
     <div
+      data-wrapped-card
       className="blueprint-card rounded-lg p-10 animate-blueprint-fade relative overflow-hidden"
       style={{ animationDelay: "50ms" }}
     >
