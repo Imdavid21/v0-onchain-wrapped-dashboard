@@ -5,7 +5,8 @@ import html2canvas from "html2canvas"
  * Converts oklch() CSS color values to hex colors that html2canvas can parse
  */
 function convertOklchToHex(colorValue: string): string {
-  // Map of common oklch colors to their hex equivalents based on globals.css
+  console.log("[v0] Converting color:", colorValue)
+
   const colorMap: Record<string, string> = {
     "oklch(1 0 0)": "#ffffff",
     "oklch(0.145 0 0)": "#252525",
@@ -17,33 +18,76 @@ function convertOklchToHex(colorValue: string): string {
     "oklch(0.708 0 0)": "#b5b5b5",
     "oklch(0.269 0 0)": "#454545",
     "oklch(0.439 0 0)": "#707070",
+    // Add normalized versions without spaces
+    "oklch(10 0)": "#ffffff",
+    "oklch(0.1450 0)": "#252525",
+    "oklch(0.9850 0)": "#fafafa",
   }
 
-  return colorMap[colorValue.trim()] || colorValue
+  const normalized = colorValue.trim()
+  if (colorMap[normalized]) {
+    console.log("[v0] Mapped color to:", colorMap[normalized])
+    return colorMap[normalized]
+  }
+
+  if (normalized.startsWith("oklch")) {
+    const match = normalized.match(/oklch$$([\d.]+)\s+[\d.]+\s+[\d.]+$$/)
+    if (match) {
+      const lightness = Number.parseFloat(match[1])
+      // Convert lightness (0-1) to RGB grayscale (0-255)
+      const value = Math.round(lightness * 255)
+      const hex = `#${value.toString(16).padStart(2, "0").repeat(3)}`
+      console.log("[v0] Converted oklch lightness to hex:", hex)
+      return hex
+    }
+  }
+
+  console.log("[v0] Using original color value:", colorValue)
+  return colorValue
 }
 
 /**
  * Recursively converts all oklch() colors in an element and its children to hex
  */
 function convertColorsInElement(element: HTMLElement) {
+  console.log("[v0] Converting colors in element:", element.tagName)
+
   const computedStyle = window.getComputedStyle(element)
 
-  // Convert background colors
-  if (computedStyle.backgroundColor && computedStyle.backgroundColor.includes("oklch")) {
-    element.style.backgroundColor = convertOklchToHex(computedStyle.backgroundColor)
+  if (computedStyle.backgroundColor) {
+    const bgColor = computedStyle.backgroundColor
+    if (bgColor.includes("oklch")) {
+      const converted = convertOklchToHex(bgColor)
+      element.style.backgroundColor = converted
+      console.log("[v0] Converted background:", bgColor, "->", converted)
+    }
   }
 
-  // Convert text colors
-  if (computedStyle.color && computedStyle.color.includes("oklch")) {
-    element.style.color = convertOklchToHex(computedStyle.color)
+  if (computedStyle.color) {
+    const textColor = computedStyle.color
+    if (textColor.includes("oklch")) {
+      const converted = convertOklchToHex(textColor)
+      element.style.color = converted
+      console.log("[v0] Converted text color:", textColor, "->", converted)
+    }
   }
 
-  // Convert border colors
-  if (computedStyle.borderColor && computedStyle.borderColor.includes("oklch")) {
-    element.style.borderColor = convertOklchToHex(computedStyle.borderColor)
+  if (computedStyle.borderColor) {
+    const borderColor = computedStyle.borderColor
+    if (borderColor.includes("oklch")) {
+      const converted = convertOklchToHex(borderColor)
+      element.style.borderColor = converted
+      console.log("[v0] Converted border:", borderColor, "->", converted)
+    }
   }
+  ;["borderTopColor", "borderRightColor", "borderBottomColor", "borderLeftColor"].forEach((prop) => {
+    const borderColor = computedStyle[prop as any]
+    if (borderColor && borderColor.includes("oklch")) {
+      const converted = convertOklchToHex(borderColor)
+      ;(element.style as any)[prop] = converted
+    }
+  })
 
-  // Recursively process children
   Array.from(element.children).forEach((child) => {
     if (child instanceof HTMLElement) {
       convertColorsInElement(child)
@@ -55,38 +99,54 @@ function convertColorsInElement(element: HTMLElement) {
  * Converts the wrapped card DOM element into a high-quality JPG image
  */
 export async function generateWrappedCardImage(cardElement: HTMLElement): Promise<Blob> {
+  console.log("[v0] Generating wrapped card image...")
+
   const clone = cardElement.cloneNode(true) as HTMLElement
   clone.style.position = "absolute"
   clone.style.left = "-9999px"
   clone.style.top = "0"
+  clone.style.width = cardElement.offsetWidth + "px"
+  clone.style.height = cardElement.offsetHeight + "px"
   document.body.appendChild(clone)
 
   try {
-    // Convert all oklch colors to hex
+    console.log("[v0] Converting oklch colors to hex...")
     convertColorsInElement(clone)
 
+    console.log("[v0] Capturing with html2canvas...")
     const canvas = await html2canvas(clone, {
       scale: 2, // High quality 2x resolution
       backgroundColor: "#f9f8f4",
-      logging: false,
+      logging: true, // Enable logging to debug issues
       useCORS: true,
       allowTaint: true,
       imageTimeout: 0,
+      onclone: (clonedDoc) => {
+        console.log("[v0] html2canvas cloned document")
+      },
     })
 
+    console.log("[v0] Canvas created, converting to blob...")
     return new Promise((resolve, reject) => {
       canvas.toBlob(
         (blob) => {
-          if (blob) resolve(blob)
-          else reject(new Error("Failed to generate image"))
+          if (blob) {
+            console.log("[v0] Blob created successfully, size:", blob.size)
+            resolve(blob)
+          } else {
+            reject(new Error("Failed to generate image blob"))
+          }
         },
         "image/jpeg",
         0.95, // High quality JPG (95%)
       )
     })
+  } catch (error) {
+    console.error("[v0] Error in generateWrappedCardImage:", error)
+    throw error
   } finally {
-    // Clean up the clone
     document.body.removeChild(clone)
+    console.log("[v0] Cleaned up clone element")
   }
 }
 
@@ -97,20 +157,19 @@ export async function downloadWrappedCard(address?: string) {
   try {
     console.log("[v0] Starting card download...")
 
-    // Find the wrapped card element
     const cardElement = document.querySelector("[data-wrapped-card]") as HTMLElement
     if (!cardElement) {
-      throw new Error("Wrapped card element not found")
+      console.error("[v0] Wrapped card element not found - missing data-wrapped-card attribute")
+      throw new Error("Wrapped card element not found. Please refresh the page and try again.")
     }
 
-    console.log("[v0] Card element found, generating image...")
+    console.log("[v0] Card element found:", cardElement)
+    console.log("[v0] Card dimensions:", cardElement.offsetWidth, "x", cardElement.offsetHeight)
 
-    // Generate high-quality JPG
     const blob = await generateWrappedCardImage(cardElement)
 
     console.log("[v0] Image generated, initiating download...")
 
-    // Create download link
     const url = URL.createObjectURL(blob)
     const a = document.createElement("a")
     a.href = url
@@ -123,7 +182,7 @@ export async function downloadWrappedCard(address?: string) {
     console.log("[v0] Download complete!")
   } catch (error) {
     console.error("[v0] Error downloading card:", error)
-    throw error
+    throw new Error("Failed to download card. Please try again.")
   }
 }
 
