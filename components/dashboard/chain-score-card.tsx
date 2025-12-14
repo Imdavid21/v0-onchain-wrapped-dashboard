@@ -3,8 +3,8 @@
 import { useEffect, useState } from "react"
 import type { WrappedData } from "@/types/onchain-wrapped"
 import { Trophy, TrendingUp, Activity, Flame, Calendar, ArrowDownRight, Zap, Users, DollarSign } from "lucide-react"
-import { useEnsName } from "wagmi"
-import { mainnet } from "wagmi/chains"
+import { useName } from "@coinbase/onchainkit/identity"
+import { base } from "viem/chains"
 
 interface ChainScoreCardProps {
   data: WrappedData
@@ -16,9 +16,15 @@ export function ChainScoreCard({ data, address, isLoading }: ChainScoreCardProps
   const [animatedScore, setAnimatedScore] = useState(0)
   const chainScore = data.summary?.chainScore || 0
 
-  const { data: ensName, isLoading: isLoadingENS } = useEnsName({
+  const { data: baseName, isLoading: isLoadingBaseName } = useName({
     address: address as `0x${string}`,
-    chainId: mainnet.id,
+    chain: base,
+  })
+
+  console.log("[v0] Base Name display:", {
+    address,
+    baseName,
+    isLoading: isLoadingBaseName,
   })
 
   const formatAddress = (addr: string) => `${addr.slice(0, 6)}...${addr.slice(-4)}`
@@ -181,7 +187,7 @@ export function ChainScoreCard({ data, address, isLoading }: ChainScoreCardProps
               {[1, 2, 3, 4, 5, 6, 7, 8, 9].map((index) => (
                 <div
                   key={index}
-                  className="border-2 border-foreground/30 rounded-lg p-4 bg-background hover:bg-hatch/30 transition-all relative group"
+                  className="border-2 border-foreground rounded-lg p-4 bg-background hover:bg-hatch/30 transition-all relative group"
                 >
                   <div className="absolute left-0 top-0 bottom-0 w-1 bg-foreground/20 group-hover:bg-foreground/40 transition-colors" />
                   <div className="flex flex-col gap-2 pl-2">
@@ -277,10 +283,10 @@ export function ChainScoreCard({ data, address, isLoading }: ChainScoreCardProps
             {address && (
               <div className="inline-flex border-2 border-foreground px-4 py-2 bg-foreground/10 rounded-lg">
                 <span className="font-mono text-sm font-bold uppercase tracking-wider text-foreground">
-                  {isLoadingENS ? (
+                  {isLoadingBaseName ? (
                     <span className="opacity-50">Loading...</span>
-                  ) : ensName ? (
-                    <span className="lowercase">{ensName}</span>
+                  ) : baseName ? (
+                    <span className="lowercase">{baseName}</span>
                   ) : (
                     formatAddress(address)
                   )}

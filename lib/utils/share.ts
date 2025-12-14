@@ -31,7 +31,7 @@ function convertOklchToHex(colorValue: string): string {
   }
 
   if (normalized.startsWith("oklch")) {
-    const match = normalized.match(/oklch\(([\d.]+)\s+[\d.]+\s+[\d.]+\)/)
+    const match = normalized.match(/oklch$$([\d.]+)\s+[\d.]+\s+[\d.]+$$/)
     if (match) {
       const lightness = Number.parseFloat(match[1])
       // Convert lightness (0-1) to RGB grayscale (0-255)
@@ -46,9 +46,6 @@ function convertOklchToHex(colorValue: string): string {
   return colorValue
 }
 
-/**
- * Recursively converts all oklch() colors in an element and its children to hex
- */
 /**
  * Recursively converts all oklch() colors in an element and its children to hex
  */
@@ -75,7 +72,7 @@ function convertColorsInElement(element: HTMLElement) {
       // For vars, we let the style injection handle it, but for direct values we try to convert
       if (value.includes("oklch")) {
         const converted = convertOklchToHex(value)
-          ; (element.style as any)[prop] = converted
+        ;(element.style as any)[prop] = converted
         // console.log(`[v0] Converted ${prop}:`, value, "->", converted)
       }
     }
@@ -101,10 +98,10 @@ function convertColorsInElement(element: HTMLElement) {
 }
 
 /**
- * Converts the wrapped card DOM element into a high-quality JPG image
+ * Converts the wrapped card DOM element into a high-quality image
  */
-export async function generateWrappedCardImage(cardElement: HTMLElement): Promise<Blob> {
-  console.log("[v0] Generating wrapped card image...")
+export async function generateWrappedCardImage(cardElement: HTMLElement, format: "jpg" | "png" = "jpg"): Promise<Blob> {
+  console.log("[v0] Generating wrapped card image as", format.toUpperCase())
 
   // Capture all CSS variables from the document root and body
   // We need to polyfill them because html2canvas has trouble with oklch in variables inside gradients
@@ -213,8 +210,8 @@ export async function generateWrappedCardImage(cardElement: HTMLElement): Promis
             reject(new Error("Failed to generate image blob"))
           }
         },
-        "image/jpeg",
-        0.95, // High quality JPG (95%)
+        format === "png" ? "image/png" : "image/jpeg",
+        format === "jpg" ? 0.95 : undefined, // Quality only applies to JPEG
       )
     })
   } catch (error) {
@@ -227,11 +224,11 @@ export async function generateWrappedCardImage(cardElement: HTMLElement): Promis
 }
 
 /**
- * Downloads the wrapped card as a high-quality JPG image
+ * Downloads the wrapped card as a high-quality image
  */
-export async function downloadWrappedCard(address?: string) {
+export async function downloadWrappedCard(address?: string, format: "jpg" | "png" = "jpg") {
   try {
-    console.log("[v0] Starting card download...")
+    console.log("[v0] Starting card download as", format.toUpperCase())
 
     const cardElement = document.querySelector("[data-wrapped-card]") as HTMLElement
     if (!cardElement) {
@@ -242,14 +239,14 @@ export async function downloadWrappedCard(address?: string) {
     console.log("[v0] Card element found:", cardElement)
     console.log("[v0] Card dimensions:", cardElement.offsetWidth, "x", cardElement.offsetHeight)
 
-    const blob = await generateWrappedCardImage(cardElement)
+    const blob = await generateWrappedCardImage(cardElement, format)
 
     console.log("[v0] Image generated, initiating download...")
 
     const url = URL.createObjectURL(blob)
     const a = document.createElement("a")
     a.href = url
-    a.download = `onchain-wrapped-2025-${address?.slice(0, 8) || "card"}.jpg`
+    a.download = `onchain-wrapped-2025-${address?.slice(0, 8) || "card"}.${format}`
     document.body.appendChild(a)
     a.click()
     document.body.removeChild(a)

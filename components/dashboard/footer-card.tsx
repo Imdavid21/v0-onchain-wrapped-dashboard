@@ -17,10 +17,10 @@ export function FooterCard({ data, address }: FooterCardProps) {
   const [isDownloading, setIsDownloading] = useState(false)
   const [isSharing, setIsSharing] = useState(false)
 
-  const handleDownload = async () => {
+  const handleDownload = async (format: "jpg" | "png") => {
     setIsDownloading(true)
     try {
-      await downloadWrappedCard(address)
+      await downloadWrappedCard(address, format)
     } catch (error) {
       console.error("[v0] Download failed:", error)
       alert("Failed to download card. Please try again.")
@@ -123,24 +123,35 @@ export function FooterCard({ data, address }: FooterCardProps) {
             {copied ? "COPIED" : "COPY LINK"}
           </Button>
 
-          <Button
-            variant="outline"
-            onClick={handleDownload}
-            disabled={isDownloading}
-            className="gap-2 border-2 border-foreground bg-transparent hover:bg-crosshatch uppercase font-bold tracking-wider transition-all duration-300 px-6 py-6 disabled:opacity-50 disabled:cursor-not-allowed"
-          >
-            {isDownloading ? (
-              <>
-                <div className="w-5 h-5 border-2 border-foreground/30 border-t-foreground rounded-full animate-spin" />
-                GENERATING...
-              </>
-            ) : (
-              <>
-                <Download className="w-5 h-5" strokeWidth={2.5} />
-                DOWNLOAD
-              </>
-            )}
-          </Button>
+          <DropdownMenu>
+            <DropdownMenuTrigger asChild>
+              <Button
+                variant="outline"
+                disabled={isDownloading}
+                className="gap-2 border-2 border-foreground bg-transparent hover:bg-crosshatch uppercase font-bold tracking-wider transition-all duration-300 px-6 py-6 disabled:opacity-50 disabled:cursor-not-allowed"
+              >
+                {isDownloading ? (
+                  <>
+                    <div className="w-5 h-5 border-2 border-foreground/30 border-t-foreground rounded-full animate-spin" />
+                    GENERATING...
+                  </>
+                ) : (
+                  <>
+                    <Download className="w-5 h-5" strokeWidth={2.5} />
+                    DOWNLOAD
+                  </>
+                )}
+              </Button>
+            </DropdownMenuTrigger>
+            <DropdownMenuContent align="center" className="w-48">
+              <DropdownMenuItem onClick={() => handleDownload("jpg")} disabled={isDownloading}>
+                <span className="font-bold">Download as JPG</span>
+              </DropdownMenuItem>
+              <DropdownMenuItem onClick={() => handleDownload("png")} disabled={isDownloading}>
+                <span className="font-bold">Download as PNG</span>
+              </DropdownMenuItem>
+            </DropdownMenuContent>
+          </DropdownMenu>
         </div>
       </div>
 
