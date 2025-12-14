@@ -3,6 +3,8 @@
 import { useEffect, useState } from "react"
 import type { WrappedData } from "@/types/onchain-wrapped"
 import { Trophy, TrendingUp, Activity, Flame, Calendar, ArrowDownRight, Zap, Users, DollarSign } from "lucide-react"
+import { useEnsName } from "wagmi"
+import { mainnet } from "wagmi/chains"
 
 interface ChainScoreCardProps {
   data: WrappedData
@@ -13,6 +15,11 @@ interface ChainScoreCardProps {
 export function ChainScoreCard({ data, address, isLoading }: ChainScoreCardProps) {
   const [animatedScore, setAnimatedScore] = useState(0)
   const chainScore = data.summary?.chainScore || 0
+
+  const { data: ensName, isLoading: isLoadingENS } = useEnsName({
+    address: address as `0x${string}`,
+    chainId: mainnet.id,
+  })
 
   const formatAddress = (addr: string) => `${addr.slice(0, 6)}...${addr.slice(-4)}`
 
@@ -270,7 +277,13 @@ export function ChainScoreCard({ data, address, isLoading }: ChainScoreCardProps
             {address && (
               <div className="inline-flex border-2 border-foreground px-4 py-2 bg-foreground/10 rounded-lg">
                 <span className="font-mono text-sm font-bold uppercase tracking-wider text-foreground">
-                  {formatAddress(address)}
+                  {isLoadingENS ? (
+                    <span className="opacity-50">Loading...</span>
+                  ) : ensName ? (
+                    <span className="lowercase">{ensName}</span>
+                  ) : (
+                    formatAddress(address)
+                  )}
                 </span>
               </div>
             )}

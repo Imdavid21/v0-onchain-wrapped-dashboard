@@ -1,11 +1,14 @@
 "use client"
 
+import type React from "react"
+
 import type { ReactNode } from "react"
 import { useState } from "react"
-import { useAccount, useDisconnect } from "wagmi"
+import { useAccount, useDisconnect, useEnsAddress } from "wagmi"
 import { Button } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"
-import { LogOut } from "lucide-react"
+import { LogOut, Loader2 } from "lucide-react"
+import { mainnet } from "wagmi/chains"
 
 interface WalletConnectProps {
   children: ReactNode
@@ -19,13 +22,35 @@ export function WalletConnect({ children, onManualAddress }: WalletConnectProps)
   const [hasSubmittedManualAddress, setHasSubmittedManualAddress] = useState(false)
   const [isSubmitting, setIsSubmitting] = useState(false)
 
+  const trimmedAddress = manualAddress.trim()
+  const isENSName = trimmedAddress.length > 0 && trimmedAddress.includes(".") && !trimmedAddress.startsWith("0x")
+
+  const ensNameToResolve = isENSName && trimmedAddress.length > 0 ? trimmedAddress : undefined
+
+  // Only attempt ENS resolution if we have a valid ENS name
+  const { data: resolvedAddress, isLoading: isResolvingENS } = useEnsAddress({
+    name: ensNameToResolve,
+    chainId: mainnet.id,
+    enabled: !!ensNameToResolve, // Only enable query when we have a defined ENS name
+  })
+
   const handleManualAddressSubmit = async () => {
-    if (manualAddress && onManualAddress && !isSubmitting) {
+    if (!trimmedAddress || isSubmitting) return
+
+    // Use resolved ENS address if available, otherwise use direct input
+    const addressToSubmit = isENSName && resolvedAddress ? resolvedAddress : trimmedAddress
+
+    if (addressToSubmit && onManualAddress) {
       setIsSubmitting(true)
       setHasSubmittedManualAddress(true)
-      onManualAddress(manualAddress)
-      // Keep loading state for a bit to show processing
+      onManualAddress(addressToSubmit)
       setTimeout(() => setIsSubmitting(false), 2000)
+    }
+  }
+
+  const handleKeyPress = (e: React.KeyboardEvent) => {
+    if (e.key === "Enter") {
+      handleManualAddressSubmit()
     }
   }
 
@@ -137,25 +162,41 @@ export function WalletConnect({ children, onManualAddress }: WalletConnectProps)
               <div className="absolute bottom-2 right-2 w-4 h-4 border-r-2 border-b-2 border-foreground/30 transition-opacity group-hover:opacity-100" />
 
               <div className="space-y-5 sm:space-y-6">
-                {/* Input field with clean design */}
                 <div className="relative group">
                   <Input
                     type="text"
-                    placeholder="0x..."
+                    placeholder="0x... or vitalik.eth"
                     value={manualAddress}
                     onChange={(e) => setManualAddress(e.target.value)}
+                    onKeyPress={handleKeyPress}
                     className="h-12 sm:h-14 font-mono text-sm sm:text-base border-2 border-foreground/20 rounded-xl focus-visible:ring-0 focus-visible:ring-offset-0 focus-visible:border-foreground bg-background/50 backdrop-blur uppercase placeholder:text-foreground/20 placeholder:lowercase transition-all duration-300"
                   />
                   <div className="absolute right-3 top-1/2 -translate-y-1/2 opacity-0 group-focus-within:opacity-100 transition-opacity duration-300">
-                    <div className="w-2 h-2 bg-foreground rounded-full animate-pulse" />
+                    {isResolvingENS ? (
+                      <Loader2 className="w-4 h-4 animate-spin text-foreground" />
+                    ) : (
+                      <div className="w-2 h-2 bg-foreground rounded-full animate-pulse" />
+                    )}
                   </div>
                 </div>
 
-                {/* CTA button with hover animation */}
+                {isENSName && resolvedAddress && (
+                  <div className="px-4 py-2 bg-foreground/5 border border-foreground/10 rounded-lg">
+                    <p className="text-xs font-mono text-foreground/60 mb-1">Resolves to:</p>
+                    <p className="text-sm font-mono text-foreground">{resolvedAddress}</p>
+                  </div>
+                )}
+
+                {isENSName && !isResolvingENS && !resolvedAddress && manualAddress.length > 3 && (
+                  <div className="px-4 py-2 bg-red-500/10 border border-red-500/20 rounded-lg">
+                    <p className="text-xs font-mono text-red-500">ENS name not found</p>
+                  </div>
+                )}
+
                 <Button
                   onClick={handleManualAddressSubmit}
                   size="lg"
-                  disabled={!manualAddress || isSubmitting}
+                  disabled={!trimmedAddress || isSubmitting || isResolvingENS || (isENSName && !resolvedAddress)}
                   className="w-full h-12 sm:h-14 text-base sm:text-lg font-black uppercase bg-foreground hover:bg-foreground/90 text-background border-2 border-foreground rounded-xl transition-all duration-300 shadow-[3px_3px_0_0_rgba(0,71,187,0.2)] hover:shadow-[5px_5px_0_0_rgba(0,71,187,0.3)] hover:translate-x-[-2px] hover:translate-y-[-2px] active:shadow-[1px_1px_0_0_rgba(0,71,187,0.2)] active:translate-x-[2px] active:translate-y-[2px] disabled:opacity-30 disabled:cursor-not-allowed disabled:hover:translate-x-0 disabled:hover:translate-y-0 disabled:hover:shadow-[3px_3px_0_0_rgba(0,71,187,0.2)] relative overflow-hidden group"
                 >
                   <span className="relative z-10 flex items-center gap-2">
@@ -164,6 +205,11 @@ export function WalletConnect({ children, onManualAddress }: WalletConnectProps)
                         <div className="w-4 h-4 border-2 border-background/30 border-t-background rounded-full animate-spin" />
                         Processing...
                       </>
+                    ) : isResolvingENS ? (
+                      <>
+                        <Loader2 className="w-4 h-4 animate-spin" />
+                        Resolving ENS...
+                      </>
                     ) : (
                       "Generate Report"
                     )}
@@ -171,9 +217,8 @@ export function WalletConnect({ children, onManualAddress }: WalletConnectProps)
                   <div className="absolute inset-0 bg-background/10 translate-y-full group-hover:translate-y-0 transition-transform duration-300" />
                 </Button>
 
-                {/* Helper text */}
                 <p className="text-center text-xs text-foreground/40 font-mono uppercase tracking-wider">
-                  Enter wallet address to begin
+                  Enter wallet address or ENS name
                 </p>
               </div>
             </div>
