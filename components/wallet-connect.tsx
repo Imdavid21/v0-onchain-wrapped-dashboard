@@ -67,7 +67,7 @@ export function WalletConnect({ children, onManualAddress }: WalletConnectProps)
   if (!isConnected && !hasSubmittedManualAddress) {
     return (
       <div className="min-h-screen flex items-center justify-center p-4 sm:p-6 lg:p-8 relative overflow-hidden">
-        <div className="absolute top-4 right-4 sm:top-8 sm:right-8 z-50">
+        <div className="absolute top-4 left-4 sm:top-8 sm:left-8 z-50">
           <Link href="/leaderboard">
             <Button
               variant="outline"
@@ -261,21 +261,7 @@ export function WalletConnect({ children, onManualAddress }: WalletConnectProps)
   return (
     <>
       <header className="fixed top-0 left-0 right-0 z-50 p-3 sm:p-4 bg-background/80 backdrop-blur-md border-b border-foreground/10">
-        <div className="max-w-7xl mx-auto flex justify-between items-center">
-          <div className="flex items-center gap-3">
-            <div className="w-8 h-8 sm:w-10 sm:h-10">
-              <svg viewBox="0 0 111 111" fill="none" xmlns="http://www.w3.org/2000/svg" className="w-full h-full">
-                <path
-                  d="M54.921 110.034C85.359 110.034 110.034 85.402 110.034 55.017C110.034 24.6319 85.359 0 54.921 0C26.0432 0 2.35281 22.1714 0 50.3923H72.8467V59.6416H3.9565e-07C2.35281 87.8625 26.0432 110.034 54.921 110.034Z"
-                  fill="var(--foreground)"
-                />
-              </svg>
-            </div>
-            <span className="hidden sm:block text-sm font-mono uppercase tracking-wider text-foreground/60">
-              2025 Wrapped
-            </span>
-          </div>
-
+        <div className="max-w-7xl mx-auto flex justify-end items-center">
           <div className="flex items-center gap-2">
             <Link href="/leaderboard">
               <Button

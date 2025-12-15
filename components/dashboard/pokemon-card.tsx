@@ -183,7 +183,7 @@ export function PokemonCard({ data, address, isLoading }: PokemonCardProps) {
 
   return (
     <div
-      className="w-full max-w-md mx-auto [perspective:1000px] cursor-pointer"
+      className="w-full max-w-md mx-auto [perspective:1000px] cursor-pointer scale-90 md:scale-100 origin-top"
       onClick={() => setIsFlipped(!isFlipped)}
     >
       <div
@@ -283,10 +283,6 @@ export function PokemonCard({ data, address, isLoading }: PokemonCardProps) {
           <div className="absolute bottom-6 left-1/2 -translate-x-1/2 opacity-20 pointer-events-none">
             <p className="text-[10px] font-mono uppercase tracking-[0.2em]">Onchain Wrapped</p>
           </div>
-
-          <div className="absolute top-1/2 left-1/2 -translate-x-1/2 translate-y-32 opacity-30 pointer-events-none">
-            <p className="text-xs font-mono uppercase tracking-wider">Tap to flip</p>
-          </div>
         </div>
 
         <div
@@ -336,10 +332,6 @@ export function PokemonCard({ data, address, isLoading }: PokemonCardProps) {
                   </div>
                 </div>
               ))}
-            </div>
-
-            <div className="mt-4 text-center">
-              <p className="text-xs font-mono uppercase tracking-wider opacity-30">Tap to flip back</p>
             </div>
           </div>
 
