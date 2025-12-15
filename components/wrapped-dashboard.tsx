@@ -2,8 +2,6 @@
 
 import { useAccount } from "wagmi"
 import { useWrappedData } from "@/lib/hooks/use-wrapped-data"
-import { Loader2 } from "lucide-react"
-import { ChainScoreCard } from "@/components/dashboard/chain-score-card"
 import { SummaryCard } from "@/components/dashboard/summary-card"
 import { TimelineCard } from "@/components/dashboard/timeline-card"
 import { FooterCard } from "@/components/dashboard/footer-card"
@@ -12,6 +10,8 @@ import { useEffect } from "react"
 import { saveToLeaderboard } from "@/lib/utils/leaderboard"
 import { useName } from "@coinbase/onchainkit/identity"
 import { base } from "viem/chains"
+import { PokemonCard } from "@/components/dashboard/pokemon-card"
+// import { InsightsSection } from "@/components/dashboard/insights-section"
 
 interface WrappedDashboardProps {
   manualAddress?: string
@@ -39,10 +39,12 @@ export function WrappedDashboard({ manualAddress }: WrappedDashboardProps) {
 
     if (wrappedData && address && wrappedData.summary?.chainScore !== undefined) {
       const getSkillLevel = (score: number) => {
-        if (score >= 80) return "Elite"
-        if (score >= 60) return "Skilled"
-        if (score >= 40) return "Active"
-        return "Beginner"
+        if (score >= 91) return "LEGENDARY"
+        if (score >= 71) return "ELITE"
+        if (score >= 51) return "EXPERT"
+        if (score >= 31) return "SKILLED"
+        if (score >= 11) return "BEGINNER"
+        return "NPC"
       }
 
       const skillLevel = getSkillLevel(wrappedData.summary.chainScore)
@@ -67,10 +69,30 @@ export function WrappedDashboard({ manualAddress }: WrappedDashboardProps) {
     return (
       <div className="min-h-screen flex items-center justify-center p-4">
         <div className="text-center space-y-6 animate-blueprint-fade">
-          <Loader2 className="w-12 h-12 text-foreground animate-spin mx-auto" strokeWidth={2.5} />
+          <div className="relative w-32 h-32 mx-auto">
+            {/* Animated transaction nodes */}
+            <div className="absolute inset-0">
+              {[...Array(8)].map((_, i) => (
+                <div
+                  key={i}
+                  className="absolute w-3 h-3 bg-foreground rounded-full animate-pulse"
+                  style={{
+                    top: `${50 + 40 * Math.sin((i * Math.PI) / 4)}%`,
+                    left: `${50 + 40 * Math.cos((i * Math.PI) / 4)}%`,
+                    animationDelay: `${i * 0.1}s`,
+                    opacity: 0.4,
+                  }}
+                />
+              ))}
+            </div>
+            {/* Scanning line effect */}
+            <div className="absolute inset-0 overflow-hidden">
+              <div className="absolute w-full h-0.5 bg-foreground/40 animate-scan" />
+            </div>
+          </div>
           <div className="space-y-2">
-            <p className="text-2xl font-bold uppercase tracking-wider">ANALYZING DATA</p>
-            <p className="text-sm font-mono uppercase tracking-wider opacity-60">COMPILING BLOCKCHAIN METRICS...</p>
+            <p className="text-2xl font-bold uppercase tracking-wider">Analyzing</p>
+            <p className="text-sm font-mono uppercase tracking-wider opacity-60">Reading blockchain data...</p>
           </div>
         </div>
       </div>
@@ -103,8 +125,16 @@ export function WrappedDashboard({ manualAddress }: WrappedDashboardProps) {
 
   return (
     <div className="min-h-screen py-12">
-      <div className="max-w-5xl mx-auto px-6 space-y-8">
-        <ChainScoreCard key={address} data={wrappedData} address={address} isLoading={isLoading} />
+      <div className="max-w-7xl mx-auto px-6 space-y-12">
+        {/* Pokemon-style card */}
+        <div className="max-w-md mx-auto">
+          <PokemonCard key={address} data={wrappedData} address={address} isLoading={isLoading} />
+        </div>
+
+        {/* Insights section */}
+        {/* <InsightsSection data={wrappedData} /> */}
+
+        {/* Existing cards */}
         <SummaryCard data={wrappedData} />
         <TimelineCard data={wrappedData} />
         <FooterCard address={address} data={wrappedData} />

@@ -194,7 +194,9 @@ export function WalletConnect({ children, onManualAddress }: WalletConnectProps)
                 {isBaseName && resolvedAddress && (
                   <div className="px-4 py-2 bg-foreground/5 border border-foreground/10 rounded-lg">
                     <p className="text-xs font-mono text-foreground/60 mb-1">Resolves to:</p>
-                    <p className="text-sm font-mono text-foreground">{resolvedAddress}</p>
+                    <p className="text-sm font-mono text-foreground break-all overflow-wrap-anywhere">
+                      {resolvedAddress}
+                    </p>
                   </div>
                 )}
 

@@ -67,17 +67,21 @@ export function LeaderboardView() {
   }
 
   const getScoreColor = (score: number) => {
-    if (score >= 80) return "text-green-600 dark:text-green-400"
-    if (score >= 60) return "text-blue-600 dark:text-blue-400"
-    if (score >= 40) return "text-yellow-600 dark:text-yellow-400"
-    return "text-orange-600 dark:text-orange-400"
+    if (score >= 91) return "text-purple-600 dark:text-purple-400"
+    if (score >= 71) return "text-green-600 dark:text-green-400"
+    if (score >= 51) return "text-blue-600 dark:text-blue-400"
+    if (score >= 31) return "text-yellow-600 dark:text-yellow-400"
+    if (score >= 11) return "text-orange-600 dark:text-orange-400"
+    return "text-gray-600 dark:text-gray-400"
   }
 
   const getScoreLabel = (score: number) => {
-    if (score >= 80) return "Elite"
-    if (score >= 60) return "Skilled"
-    if (score >= 40) return "Active"
-    return "Beginner"
+    if (score >= 91) return "LEGENDARY"
+    if (score >= 71) return "ELITE"
+    if (score >= 51) return "EXPERT"
+    if (score >= 31) return "SKILLED"
+    if (score >= 11) return "BEGINNER"
+    return "NPC"
   }
 
   if (loading) {

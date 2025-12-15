@@ -230,10 +230,10 @@ export async function downloadWrappedCard(address?: string, format: "jpg" | "png
   try {
     console.log("[v0] Starting card download as", format.toUpperCase())
 
-    const cardElement = document.querySelector("[data-wrapped-card]") as HTMLElement
+    const cardElement = document.querySelector("[data-pokemon-card]") as HTMLElement
     if (!cardElement) {
-      console.error("[v0] Wrapped card element not found - missing data-wrapped-card attribute")
-      throw new Error("Wrapped card element not found. Please refresh the page and try again.")
+      console.error("[v0] Pokemon card element not found - missing data-pokemon-card attribute")
+      throw new Error("Card element not found. Please refresh the page and try again.")
     }
 
     console.log("[v0] Card element found:", cardElement)

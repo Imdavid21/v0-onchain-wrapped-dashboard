@@ -7,7 +7,7 @@ A Spotify Wrapped-style dashboard that summarizes a user's blockchain activity o
 
 ## 1. Data Model (TypeScript Types/Interfaces)
 
-\`\`\`typescript
+```typescript
 // Core User Activity Data
 export interface OnchainWrappedData {
   walletAddress: string;
@@ -196,23 +196,23 @@ export interface NFTBalance {
   imageUrl?: string;
   floorPrice?: string;
 }
-\`\`\`
+```
 
 ---
 
 ## 2. Data Sources / API Hooks / SDK Calls
 
 ### OnchainKit Integration
-\`\`\`typescript
+```typescript
 import { OnchainKitProvider } from '@coinbase/onchainkit';
 import { ConnectWallet, Wallet } from '@coinbase/onchainkit/wallet';
 import { useAccount } from 'wagmi';
-\`\`\`
+```
 
 ### Data Provider APIs (Choose One or Combine)
 
 #### Option 1: Alchemy - Recommended
-\`\`\`typescript
+```typescript
 // Using Alchemy SDK
 import { Alchemy, Network } from 'alchemy-sdk';
 
@@ -230,10 +230,10 @@ const alchemy = new Alchemy(settings);
 // - alchemy.nft.getNftsForOwner() - NFT ownership
 // - alchemy.nft.getTransfersForOwner() - NFT transfers
 // - alchemy.core.lookupAddress() - ENS resolution
-\`\`\`
+```
 
 #### Option 2: GoldRush (Covalent)
-\`\`\`typescript
+```typescript
 // Using GoldRush REST API
 const BASE_CHAIN_ID = 8453; // Base Mainnet
 const GOLDRUSH_API_KEY = process.env.GOLDRUSH_API_KEY;
@@ -244,30 +244,30 @@ const GOLDRUSH_API_KEY = process.env.GOLDRUSH_API_KEY;
 // - GET /v1/{chain_id}/address/{address}/portfolio_v2/
 // - GET /v1/{chain_id}/address/{address}/transfers_v2/
 // - GET /v1/chains/{chain_id}/token/{contract_address}/nft_metadata/{token_id}/
-\`\`\`
+```
 
 #### Option 3: Moralis API
-\`\`\`typescript
+```typescript
 const MORALIS_API_KEY = process.env.MORALIS_API_KEY;
 
 // Endpoints:
 // - Moralis.EvmApi.transaction.getWalletTransactions()
 // - Moralis.EvmApi.token.getWalletTokenBalances()
 // - Moralis.EvmApi.nft.getWalletNFTs()
-\`\`\`
+```
 
 #### Option 4: Zerion API
-\`\`\`typescript
+```typescript
 const ZERION_API_KEY = process.env.ZERION_API_KEY;
 
 // REST API for wallet portfolio, transactions, PnL
 // - GET /wallets/{address}/portfolio
 // - GET /wallets/{address}/transactions
 // - GET /wallets/{address}/pnl
-\`\`\`
+```
 
 ### Custom Hooks Architecture
-\`\`\`typescript
+```typescript
 // hooks/useOnchainWrapped.ts
 export function useOnchainWrapped(
   address: string,
@@ -292,10 +292,10 @@ export function useDeFiAnalytics(address: string, transactions: WalletTransactio
 
 // hooks/useGasAnalytics.ts
 export function useGasAnalytics(transactions: WalletTransaction[])
-\`\`\`
+```
 
 ### Data Fetching Strategy
-\`\`\`typescript
+```typescript
 // lib/api/blockchain-data.ts
 export class BlockchainDataService {
   async getTransactions(address: string, fromBlock: number, toBlock: number): Promise<WalletTransaction[]>
@@ -316,13 +316,13 @@ export class WrappedAnalytics {
   computeDeFiAnalytics(transactions: WalletTransaction[]): DeFiAnalytics
   computeMilestones(data: OnchainWrappedData): Milestone[]
 }
-\`\`\`
+```
 
 ---
 
 ## 3. Component / Page Structure
 
-\`\`\`
+```
 app/
 ├── page.tsx                          # Landing page with wallet connect
 ├── wrapped/
@@ -372,11 +372,11 @@ lib/
 └── utils/
     ├── formatters.ts                # Number/date formatters
     └── constants.ts                 # Chain configs, colors
-\`\`\`
+```
 
 ### Key Component Architecture
 
-\`\`\`typescript
+```typescript
 // app/page.tsx - Landing Page
 - Hero with "Connect Wallet to See Your Wrapped"
 - ConnectWallet from OnchainKit
@@ -394,7 +394,7 @@ lib/
 - Error boundary
 - Scroll-reveal animations for sections
 - Section navigation/progress indicator
-\`\`\`
+```
 
 ---
 
@@ -403,7 +403,7 @@ lib/
 ### Page Flow (Vertical Scroll with Reveal Animations)
 
 #### Section 1: Hero / Welcome
-\`\`\`
+```
 ┌─────────────────────────────────────────┐
 │         YOUR 2024 ONCHAIN WRAPPED       │
 │                                         │
@@ -412,10 +412,10 @@ lib/
 │                                         │
 │    You've been onchain for 287 days    │
 └─────────────────────────────────────────┘
-\`\`\`
+```
 
 #### Section 2: Activity Overview
-\`\`\`
+```
 ┌─────────────────────────────────────────┐
 │         YOUR ONCHAIN JOURNEY            │
 │                                         │
@@ -426,10 +426,10 @@ lib/
 │                                         │
 │  Most Active: Thursdays in September   │
 └─────────────────────────────────────────┘
-\`\`\`
+```
 
 #### Section 3: Transaction Timeline
-\`\`\`
+```
 ┌─────────────────────────────────────────┐
 │         WHEN YOU WERE ONCHAIN           │
 │                                         │
@@ -438,10 +438,10 @@ lib/
 │  Peak Activity: September (82 txs)     │
 │  Longest Streak: 15 days               │
 └─────────────────────────────────────────┘
-\`\`\`
+```
 
 #### Section 4: Gas Report
-\`\`\`
+```
 ┌─────────────────────────────────────────┐
 │           GAS REPORT                    │
 │                                         │
@@ -451,10 +451,10 @@ lib/
 │  You were a gas optimizer! 💚           │
 │  Below average gas prices used          │
 └─────────────────────────────────────────┘
-\`\`\`
+```
 
 #### Section 5: Token Insights
-\`\`\`
+```
 ┌─────────────────────────────────────────┐
 │         YOUR TOKEN JOURNEY              │
 │                                         │
@@ -468,10 +468,10 @@ lib/
 │                                         │
 │  You're a USDC power user! 💪          │
 └─────────────────────────────────────────┘
-\`\`\`
+```
 
 #### Section 6: NFT Gallery
-\`\`\`
+```
 ┌─────────────────────────────────────────┐
 │         YOUR NFT COLLECTION             │
 │                                         │
@@ -483,10 +483,10 @@ lib/
 │  • Base Gods (5 items)                  │
 │  • Zorbs (3 items)                      │
 └─────────────────────────────────────────┘
-\`\`\`
+```
 
 #### Section 7: DeFi Activity
-\`\`\`
+```
 ┌─────────────────────────────────────────┐
 │         DEFI EXPLORER                   │
 │                                         │
@@ -497,10 +497,10 @@ lib/
 │                                         │
 │  Risk Profile: Moderate Adventurer 🧭   │
 └─────────────────────────────────────────┘
-\`\`\`
+```
 
 #### Section 8: Social Graph
-\`\`\`
+```
 ┌─────────────────────────────────────────┐
 │         YOUR ONCHAIN NETWORK            │
 │                                         │
@@ -513,10 +513,10 @@ lib/
 │                                         │
 │  Community Score: 78/100 🌟            │
 └─────────────────────────────────────────┘
-\`\`\`
+```
 
 #### Section 9: Milestones
-\`\`\`
+```
 ┌─────────────────────────────────────────┐
 │         ACHIEVEMENTS UNLOCKED           │
 │                                         │
@@ -529,10 +529,10 @@ lib/
 │  🐳 Whale Watcher (tx > $10K)          │
 │  🎨 NFT Collector                       │
 └─────────────────────────────────────────┘
-\`\`\`
+```
 
 #### Section 10: Grand Finale
-\`\`\`
+```
 ┌─────────────────────────────────────────┐
 │      THANKS FOR BEING ONCHAIN! 🚀       │
 │                                         │
@@ -545,7 +545,7 @@ lib/
 │                                         │
 │   See you next year! Keep building 💙   │
 └─────────────────────────────────────────┘
-\`\`\`
+```
 
 ---
 
@@ -553,7 +553,7 @@ lib/
 
 ### Data Pipeline
 
-\`\`\`typescript
+```typescript
 /**
  * STEP 1: DATA COLLECTION
  * Fetch all required raw data from APIs
@@ -911,7 +911,7 @@ function calculateChainScore(data: Partial<OnchainWrappedData>): number {
   
   return Math.round(Math.min(100, score));
 }
-\`\`\`
+```
 
 ---
 
@@ -920,7 +920,7 @@ function calculateChainScore(data: Partial<OnchainWrappedData>): number {
 ### Handling Edge Cases
 
 #### 1. **Zero Activity / New Wallet**
-\`\`\`typescript
+```typescript
 if (transactions.length === 0) {
   return {
     type: 'empty_state',
@@ -928,10 +928,10 @@ if (transactions.length === 0) {
     cta: "Make your first transaction to see your Wrapped next year"
   };
 }
-\`\`\`
+```
 
 #### 2. **Whale Wallets (1M+ transactions)**
-\`\`\`typescript
+```typescript
 // Implement pagination and sampling
 const MAX_TRANSACTIONS = 100_000;
 if (estimatedTxCount > MAX_TRANSACTIONS) {
@@ -942,10 +942,10 @@ if (estimatedTxCount > MAX_TRANSACTIONS) {
   // Show disclaimer
   disclaimer = "Analysis based on representative sample of transactions";
 }
-\`\`\`
+```
 
 #### 3. **Privacy-Conscious Users**
-\`\`\`typescript
+```typescript
 // Allow users to hide certain data points
 const privacySettings = {
   hideGasSpent: boolean;
@@ -958,20 +958,20 @@ const privacySettings = {
 if (privacySettings.hideTokenAmounts) {
   // Show "Hidden" or just show relative rankings
 }
-\`\`\`
+```
 
 #### 4. **Missing Token Metadata**
-\`\`\`typescript
+```typescript
 // Fallback for unknown tokens
 if (!token.symbol) {
   token.symbol = `Token ${token.address.slice(0, 6)}`;
   token.name = 'Unknown Token';
   token.imageUrl = '/placeholder-token.svg';
 }
-\`\`\`
+```
 
 #### 5. **Failed API Calls**
-\`\`\`typescript
+```typescript
 // Graceful degradation
 try {
   const nftData = await fetchNFTData(address);
@@ -984,10 +984,10 @@ try {
 }
 
 // Show partial wrapped with available data
-\`\`\`
+```
 
 #### 6. **Contract Wallets / Multisigs**
-\`\`\`typescript
+```typescript
 // Detect contract wallets
 const isContract = await checkIfContract(address);
 
@@ -996,20 +996,20 @@ if (isContract) {
   // May have automated transactions, higher gas usage
   disclaimer = "Contract wallet detected - metrics may differ from typical usage";
 }
-\`\`\`
+```
 
 #### 7. **Token Price Data Unavailable**
-\`\`\`typescript
+```typescript
 // If USD prices unavailable for historical dates
 if (!historicalPrice) {
   // Use current price with disclaimer, or
   // Show metrics in native token amounts only
   showInTokenAmounts = true;
 }
-\`\`\`
+```
 
 #### 8. **Rate Limiting**
-\`\`\`typescript
+```typescript
 // Implement caching layer
 const CACHE_DURATION = 24 * 60 * 60 * 1000; // 24 hours
 
@@ -1024,10 +1024,10 @@ async function getCachedData(address: string) {
   await cache.set(`wrapped:${address}`, { data, timestamp: Date.now() });
   return data;
 }
-\`\`\`
+```
 
 #### 9. **Spam Tokens / NFTs**
-\`\`\`typescript
+```typescript
 // Filter out likely spam
 function filterSpam(tokens: TokenBalance[]): TokenBalance[] {
   return tokens.filter(token => {
@@ -1038,10 +1038,10 @@ function filterSpam(tokens: TokenBalance[]): TokenBalance[] {
     return true;
   });
 }
-\`\`\`
+```
 
 #### 10. **Cross-Chain Activity**
-\`\`\`typescript
+```typescript
 // Base-only vs multi-chain
 if (userWantsMultiChain) {
   // Fetch data from multiple chains
@@ -1054,7 +1054,7 @@ if (userWantsMultiChain) {
   // Merge and aggregate
   return mergeChainData(allData);
 }
-\`\`\`
+```
 
 ### Performance Optimizations
 
@@ -1124,7 +1124,7 @@ Provider must support:
 
 ### Environment Variables
 
-\`\`\`bash
+```bash
 # Required
 NEXT_PUBLIC_ONCHAINKIT_PROJECT_ID=your_project_id
 NEXT_PUBLIC_CHAIN_ID=8453
@@ -1140,7 +1140,7 @@ ZERION_API_KEY=your_zerion_key
 
 # Optional
 NEXT_PUBLIC_WALLET_CONNECT_PROJECT_ID=your_wc_project_id
-\`\`\`
+```
 
 ### Technical Constraints
 

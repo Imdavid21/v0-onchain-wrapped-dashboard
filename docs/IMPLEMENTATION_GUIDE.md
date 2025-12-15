@@ -30,7 +30,7 @@ You need to select one blockchain data provider and configure it with an API key
 
 Add these to your Vercel project or `.env.local`:
 
-\`\`\`bash
+```bash
 # OnchainKit (Required - client-side)
 NEXT_PUBLIC_ONCHAINKIT_PROJECT_ID=your_project_id
 NEXT_PUBLIC_CHAIN_ID=8453
@@ -46,7 +46,7 @@ ZERION_API_KEY=your_key
 
 # Optional
 NEXT_PUBLIC_WALLET_CONNECT_PROJECT_ID=your_wc_id
-\`\`\`
+```
 
 ### 3. Implementation Steps
 
@@ -93,7 +93,7 @@ The skeleton code has been provided. Here's what needs to be completed:
 
 ### 4. Quick Start Commands
 
-\`\`\`bash
+```bash
 # Install dependencies
 npm install
 
@@ -105,7 +105,7 @@ npm run dev
 
 # Build for production
 npm run build
-\`\`\`
+```
 
 ### 5. Testing Your Implementation
 
@@ -140,7 +140,7 @@ After basic implementation:
 
 ## File Structure Reference
 
-\`\`\`
+```
 app/
 ├── page.tsx                     # Landing + wallet connect
 └── wrapped/[address]/page.tsx   # Main wrapped view
@@ -162,7 +162,7 @@ lib/
 
 types/
 └── onchain-wrapped.ts           # ✅ Complete
-\`\`\`
+```
 
 ## Support
 

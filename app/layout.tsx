@@ -1,4 +1,4 @@
- import type React from "react"
+import type React from "react"
 import type { Metadata } from "next"
 import { Barlow_Condensed, JetBrains_Mono } from "next/font/google"
 import { Analytics } from "@vercel/analytics/next"
@@ -37,12 +37,6 @@ export const metadata: Metadata = {
       },
     ],
     apple: "/apple-icon.png",
-  },
-  viewport: {
-    width: 1024,
-    initialScale: 0.35, // Approximate scale to fit 1024px on typical mobile screens (375px)
-    maximumScale: 5,
-    userScalable: true,
   },
 }
 
