@@ -1,10 +1,10 @@
 "use client"
 
-import { useEffect, useState } from "react"
+import { useEffect, useState, useRef } from "react"
 import type { WrappedData } from "@/types/onchain-wrapped"
 import { Trophy, TrendingUp, Activity, Flame, Calendar, ArrowDownRight, Zap, Users, DollarSign } from "lucide-react"
-import { useName } from "@coinbase/onchainkit/identity"
-import { base } from "viem/chains"
+import { useEnsName } from "wagmi"
+import { mainnet } from "wagmi/chains"
 
 interface ChainScoreCardProps {
   data: WrappedData
@@ -15,19 +15,51 @@ interface ChainScoreCardProps {
 export function ChainScoreCard({ data, address, isLoading }: ChainScoreCardProps) {
   const [animatedScore, setAnimatedScore] = useState(0)
   const chainScore = data.summary?.chainScore || 0
+  const containerRef = useRef<HTMLDivElement>(null)
+  const contentRef = useRef<HTMLDivElement>(null)
+  const [scale, setScale] = useState(1)
+  const [height, setHeight] = useState<number | undefined>(undefined)
 
-  const { data: baseName, isLoading: isLoadingBaseName } = useName({
+  useEffect(() => {
+    const handleResize = () => {
+      if (containerRef.current && contentRef.current) {
+        const parentWidth = containerRef.current.offsetWidth
+        const baseWidth = 1024 // Fixed desktop width
+        const newScale = Math.min(parentWidth / baseWidth, 1)
+        
+        setScale(newScale)
+        setHeight(contentRef.current.offsetHeight * newScale)
+      }
+    }
+
+    // Initial calculation
+    handleResize()
+    
+    // Add event listener
+    window.addEventListener("resize", handleResize)
+    
+    // Resize observer to handle content height changes
+    const resizeObserver = new ResizeObserver(handleResize)
+    if (contentRef.current) {
+      resizeObserver.observe(contentRef.current)
+    }
+
+    return () => {
+      window.removeEventListener("resize", handleResize)
+      resizeObserver.disconnect()
+    }
+  }, [data])
+
+  // Resolve ENS name
+  const { data: ensName } = useEnsName({
     address: address as `0x${string}`,
-    chain: base,
+    chainId: mainnet.id,
   })
 
-  console.log("[v0] Base Name display:", {
-    address,
-    baseName,
-    isLoading: isLoadingBaseName,
-  })
-
-  const formatAddress = (addr: string) => `${addr.slice(0, 6)}...${addr.slice(-4)}`
+  const formatAddress = (addr: string) => {
+    if (ensName) return ensName
+    return `${addr.slice(0, 6)}...${addr.slice(-4)}`
+  }
 
   const formatDate = (date: Date | string) => {
     const d = typeof date === "string" ? new Date(date) : date
@@ -158,9 +190,9 @@ export function ChainScoreCard({ data, address, isLoading }: ChainScoreCardProps
             </div>
           </div>
 
-          <div className="grid grid-cols-1 lg:grid-cols-12 gap-4 pt-8 relative z-20">
+          <div className="grid grid-cols-12 gap-4 pt-8 relative z-20">
             {/* Chain Score skeleton */}
-            <div className="col-span-1 lg:col-span-5 border-2 border-foreground/30 rounded-lg p-5 relative bg-background space-y-4">
+            <div className="col-span-5 border-2 border-foreground/30 rounded-lg p-5 relative bg-background space-y-4">
               <div className="flex items-center justify-between">
                 <div className="w-16 h-16 border-4 border-foreground/30 bg-hatch/50 rounded animate-pulse" />
                 <div className="text-right">
@@ -183,11 +215,11 @@ export function ChainScoreCard({ data, address, isLoading }: ChainScoreCardProps
               <p className="text-xs font-mono opacity-70 border-l-2 border-foreground/30 pl-3 leading-relaxed h-3 w-64 bg-foreground/10 rounded animate-pulse" />
             </div>
 
-            <div className="col-span-1 lg:col-span-7 grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3">
+            <div className="col-span-7 grid grid-cols-3 gap-3">
               {[1, 2, 3, 4, 5, 6, 7, 8, 9].map((index) => (
                 <div
                   key={index}
-                  className="border-2 border-foreground rounded-lg p-4 bg-background hover:bg-hatch/30 transition-all relative group"
+                  className="border-2 border-foreground/30 rounded-lg p-4 bg-background hover:bg-hatch/30 transition-all relative group"
                 >
                   <div className="absolute left-0 top-0 bottom-0 w-1 bg-foreground/20 group-hover:bg-foreground/40 transition-colors" />
                   <div className="flex flex-col gap-2 pl-2">
@@ -210,11 +242,16 @@ export function ChainScoreCard({ data, address, isLoading }: ChainScoreCardProps
   }
 
   return (
-    <div
-      data-wrapped-card
-      className="blueprint-card rounded-lg p-10 animate-blueprint-fade relative overflow-hidden"
-      style={{ animationDelay: "50ms" }}
-    >
+    <div ref={containerRef} className="w-full relative" style={{ height: height ? `${height}px` : "auto" }}>
+      <div
+        ref={contentRef}
+        data-wrapped-card
+        className="blueprint-card rounded-lg p-10 animate-blueprint-fade relative overflow-hidden w-[1024px] origin-top-left"
+        style={{ 
+          transform: `scale(${scale})`,
+          animationDelay: "50ms" 
+        }}
+      >
       {/* Subtle radial gradient from top-left */}
       <div
         className="absolute inset-0 opacity-[0.15] pointer-events-none z-0"
@@ -283,13 +320,7 @@ export function ChainScoreCard({ data, address, isLoading }: ChainScoreCardProps
             {address && (
               <div className="inline-flex border-2 border-foreground px-4 py-2 bg-foreground/10 rounded-lg">
                 <span className="font-mono text-sm font-bold uppercase tracking-wider text-foreground">
-                  {isLoadingBaseName ? (
-                    <span className="opacity-50">Loading...</span>
-                  ) : baseName ? (
-                    <span className="lowercase">{baseName}</span>
-                  ) : (
-                    formatAddress(address)
-                  )}
+                  {formatAddress(address)}
                 </span>
               </div>
             )}
@@ -297,9 +328,9 @@ export function ChainScoreCard({ data, address, isLoading }: ChainScoreCardProps
         </div>
       </div>
 
-      <div className="grid grid-cols-1 lg:grid-cols-12 gap-4 pt-8 relative z-20">
+      <div className="grid grid-cols-12 gap-4 pt-8 relative z-20">
         {/* Chain Score - Compact version spans 5 columns */}
-        <div className="col-span-1 lg:col-span-5 border-2 border-foreground rounded-lg p-5 relative bg-background space-y-4">
+        <div className="col-span-5 border-2 border-foreground rounded-lg p-5 relative bg-background space-y-4">
           {/* Construction markers */}
           <div className="absolute -top-2 -left-2 w-4 h-4 border-2 border-foreground bg-background rotate-45" />
           <div className="absolute -top-2 -right-2 w-4 h-4 border-2 border-foreground bg-background rotate-45" />
@@ -354,7 +385,7 @@ export function ChainScoreCard({ data, address, isLoading }: ChainScoreCardProps
           </p>
         </div>
 
-        <div className="col-span-1 lg:col-span-7 grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3">
+        <div className="col-span-7 grid grid-cols-3 gap-3">
           {quickStats.map((stat, index) => (
             <div
               key={stat.label}
@@ -387,6 +418,8 @@ export function ChainScoreCard({ data, address, isLoading }: ChainScoreCardProps
             </div>
           ))}
         </div>
+      </div>
+      
       </div>
     </div>
   )
