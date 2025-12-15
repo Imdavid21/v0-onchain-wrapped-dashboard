@@ -83,18 +83,32 @@ export function PokemonCard({ data, address, isLoading }: PokemonCardProps) {
   const skillLevel = getSkillLevel(chainScore)
   const rank = getRank(chainScore)
 
+  const hasTopToken =
+    data.tokens?.topTokensByTransactionCount?.[0]?.symbol &&
+    data.tokens.topTokensByTransactionCount[0].symbol !== "N/A" &&
+    !data.tokens.topTokensByTransactionCount[0].symbol.startsWith("0x")
+
+  const hasTopProtocol =
+    data.defi?.topProtocols?.[0]?.protocolName &&
+    data.defi.topProtocols[0].protocolName !== "N/A" &&
+    !data.defi.topProtocols[0].protocolName.startsWith("0x")
+
   const insights = [
     {
       label: "TRANSACTIONS",
       value: data.transactions?.totalTransactions || 0,
       icon: Activity,
     },
-    {
-      label: "TOP TOKEN",
-      value: data.tokens?.topTokensByTransactionCount?.[0]?.symbol || "N/A",
-      suffix: ` (${data.tokens?.topTokensByTransactionCount?.[0]?.transactionCount || 0}x)`,
-      icon: TrendingUp,
-    },
+    ...(hasTopToken
+      ? [
+          {
+            label: "TOP TOKEN",
+            value: data.tokens?.topTokensByTransactionCount?.[0]?.symbol || "",
+            suffix: ` (${data.tokens?.topTokensByTransactionCount?.[0]?.transactionCount || 0}x)`,
+            icon: TrendingUp,
+          },
+        ]
+      : []),
     {
       label: "VOLUME",
       value: Number.parseFloat(data.transactions?.totalValueTransferredUSD || "0"),
@@ -118,12 +132,16 @@ export function PokemonCard({ data, address, isLoading }: PokemonCardProps) {
       description: `${data.transactions?.mostActiveDay?.transactionCount || 0} txs`,
       icon: Zap,
     },
-    {
-      label: "TOP PROTOCOL",
-      value: data.defi?.topProtocols?.[0]?.protocolName || "N/A",
-      description: `${data.defi?.topProtocols?.[0]?.interactionCount || 0} uses`,
-      icon: TrendingUp,
-    },
+    ...(hasTopProtocol
+      ? [
+          {
+            label: "TOP PROTOCOL",
+            value: data.defi?.topProtocols?.[0]?.protocolName || "",
+            description: `${data.defi?.topProtocols?.[0]?.interactionCount || 0} uses`,
+            icon: TrendingUp,
+          },
+        ]
+      : []),
     {
       label: "BIGGEST TX",
       value: data.transactions?.largestTransaction?.valueUSD
