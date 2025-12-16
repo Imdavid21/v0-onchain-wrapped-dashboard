@@ -117,9 +117,6 @@ export function FooterCard({ data, address }: FooterCardProps) {
               <DropdownMenuItem onClick={() => handleSaveImage("back")}>
                 <span className="font-bold">Back Side (Insights)</span>
               </DropdownMenuItem>
-              <DropdownMenuItem onClick={() => handleSaveImage("both")}>
-                <span className="font-bold">Both Sides</span>
-              </DropdownMenuItem>
             </DropdownMenuContent>
           </DropdownMenu>
 

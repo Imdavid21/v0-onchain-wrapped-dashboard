@@ -67,7 +67,7 @@ export function WalletConnect({ children, onManualAddress }: WalletConnectProps)
   if (!isConnected && !hasSubmittedManualAddress) {
     return (
       <div className="min-h-screen flex items-center justify-center p-4 sm:p-6 lg:p-8 relative overflow-hidden">
-        <div className="absolute top-4 left-4 sm:top-8 sm:left-8 z-50 hidden sm:block">
+        <div className="absolute top-4 left-4 sm:top-8 sm:left-8 z-50">
           <Link href="/leaderboard">
             <Button
               variant="outline"
@@ -246,7 +246,14 @@ export function WalletConnect({ children, onManualAddress }: WalletConnectProps)
                   className="w-1.5 h-1.5 bg-foreground/40 rounded-full animate-pulse"
                   style={{ animationDuration: "2s" }}
                 />
-                <p className="text-xs text-foreground/40 font-mono uppercase tracking-widest">System v1.0</p>
+                <a
+                  href="https://x.com/ninja_writer21"
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className="text-xs text-foreground/40 hover:text-foreground/60 font-mono uppercase tracking-widest transition-colors"
+                >
+                  Made with &lt;3 by Uddalak
+                </a>
               </div>
             </div>
           </div>
@@ -258,19 +265,19 @@ export function WalletConnect({ children, onManualAddress }: WalletConnectProps)
   return (
     <>
       <header className="fixed top-0 left-0 right-0 z-50 p-3 sm:p-4 bg-background/80 backdrop-blur-md border-b border-foreground/10">
-        <div className="max-w-7xl mx-auto flex justify-end items-center">
-          <div className="flex items-center gap-2">
-            <Link href="/leaderboard" className="hidden sm:block">
-              <Button
-                variant="outline"
-                size="sm"
-                className="gap-2 h-9 sm:h-10 px-3 sm:px-4 border border-foreground/20 bg-background/50 hover:bg-foreground hover:text-background transition-all font-mono rounded-lg text-xs sm:text-sm uppercase tracking-wide"
-              >
-                <Trophy className="h-3 w-3 sm:h-4 sm:w-4" />
-                <span className="hidden sm:inline">Leaderboard</span>
-              </Button>
-            </Link>
+        <div className="max-w-7xl mx-auto flex justify-between items-center">
+          <Link href="/leaderboard">
+            <Button
+              variant="outline"
+              size="sm"
+              className="gap-2 h-9 sm:h-10 px-3 sm:px-4 border border-foreground/20 bg-background/50 hover:bg-foreground hover:text-background transition-all font-mono rounded-lg text-xs sm:text-sm uppercase tracking-wide"
+            >
+              <Trophy className="h-3 w-3 sm:h-4 sm:w-4" />
+              <span className="hidden sm:inline">Leaderboard</span>
+            </Button>
+          </Link>
 
+          <div className="flex items-center gap-2">
             <Button
               onClick={() => {
                 if (isConnected) {
