@@ -45,7 +45,6 @@ export function WrappedDashboard({ manualAddress }: WrappedDashboardProps) {
       const remaining = Math.max(0, 10 - elapsed)
       setEstimatedTimeLeft(remaining)
 
-      // Fun messages based on elapsed time
       if (elapsed < 3) {
         setFunMessage("Scanning the blockchain...")
       } else if (elapsed < 6) {
@@ -97,19 +96,15 @@ export function WrappedDashboard({ manualAddress }: WrappedDashboardProps) {
     return (
       <div className="min-h-screen flex items-center justify-center p-4 bg-gradient-to-br from-background via-background to-muted/20">
         <div className="text-center space-y-8 max-w-md">
-          {/* Animated card outline */}
           <div className="relative inline-flex mx-auto">
             <div className="w-48 h-64 border-4 border-foreground/20 rounded-3xl relative overflow-hidden">
-              {/* Progress fill */}
               <div
                 className="absolute bottom-0 left-0 right-0 bg-gradient-to-t from-foreground/10 to-transparent transition-all duration-1000 ease-out"
                 style={{ height: `${progress}%` }}
               />
 
-              {/* Animated pattern */}
               <div className="absolute inset-0 bg-hatch opacity-[0.03] animate-pulse" />
 
-              {/* Spinner in center */}
               <div className="absolute inset-0 flex items-center justify-center">
                 <div className="relative">
                   <div className="w-16 h-16 border-3 border-foreground/20 rounded-full" />
@@ -119,11 +114,9 @@ export function WrappedDashboard({ manualAddress }: WrappedDashboardProps) {
             </div>
           </div>
 
-          {/* Progress text */}
           <div className="space-y-3">
             <h2 className="text-3xl font-black uppercase tracking-tight">{funMessage}</h2>
 
-            {/* Progress bar */}
             <div className="w-full max-w-xs mx-auto">
               <div className="h-2 border-2 border-foreground rounded-full overflow-hidden bg-background">
                 <div
@@ -133,7 +126,6 @@ export function WrappedDashboard({ manualAddress }: WrappedDashboardProps) {
               </div>
             </div>
 
-            {/* Time estimation */}
             {estimatedTimeLeft > 0 ? (
               <p className="text-sm font-mono text-muted-foreground">Estimated time: ~{estimatedTimeLeft}s</p>
             ) : (
@@ -146,6 +138,10 @@ export function WrappedDashboard({ manualAddress }: WrappedDashboardProps) {
   }
 
   if (error || !wrappedData) {
+    const errorMessage = error?.message || "FAILED TO FETCH WRAPPED DATA"
+    const isConfigError =
+      errorMessage.includes("configuration") || errorMessage.includes("environment") || errorMessage.includes("API")
+
     return (
       <div className="min-h-screen flex items-center justify-center p-4">
         <div className="blueprint-card p-10 text-center space-y-6 max-w-md animate-blueprint-fade">
@@ -154,9 +150,12 @@ export function WrappedDashboard({ manualAddress }: WrappedDashboardProps) {
           </div>
           <div className="space-y-3">
             <p className="text-2xl font-bold uppercase tracking-wide">DATA UNAVAILABLE</p>
-            <p className="text-sm font-mono uppercase tracking-wider opacity-70">
-              {error?.message || "FAILED TO FETCH WRAPPED DATA"}
-            </p>
+            <p className="text-sm font-mono uppercase tracking-wider opacity-70">{errorMessage}</p>
+            {isConfigError && (
+              <p className="text-xs font-mono text-muted-foreground mt-2">
+                This may be a temporary service issue. Please try again in a moment.
+              </p>
+            )}
           </div>
           <Button
             onClick={() => refetch()}

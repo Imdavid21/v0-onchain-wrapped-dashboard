@@ -48,8 +48,10 @@ export default function RootLayout({
   return (
     <html lang="en">
       <body className={`${_barlowCondensed.variable} ${_jetbrainsMono.variable} font-display antialiased`}>
-        <Providers>{children}</Providers>
-        <Analytics />
+        <Providers>
+          {children}
+          <Analytics />
+        </Providers>
       </body>
     </html>
   )
