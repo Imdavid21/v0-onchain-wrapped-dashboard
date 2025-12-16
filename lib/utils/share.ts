@@ -656,6 +656,19 @@ export async function downloadCardAsJPG(address?: string, side: "front" | "back"
       throw new Error("Card container not found")
     }
 
+    // Capture the body background color to use for the export
+    let bodyBg = "#f9f8f4" // default light
+    try {
+      const computedStyle = window.getComputedStyle(document.body)
+      bodyBg = computedStyle.backgroundColor
+      // consistency check for transparency
+      if (bodyBg === "rgba(0, 0, 0, 0)" || bodyBg === "transparent") {
+        bodyBg = "#f9f8f4"
+      }
+    } catch (e) {
+      console.warn("Could not get body background color", e)
+    }
+
     // Get card dimensions
     const rect = container.getBoundingClientRect()
     const width = Math.round(rect.width)
@@ -666,106 +679,142 @@ export async function downloadCardAsJPG(address?: string, side: "front" | "back"
     const correctedWidth = width
     const correctedHeight = Math.round(width / aspectRatio)
 
-    // 20% margin on each side
+    // 20% margin on each side (relative to card width)
     const marginPercent = 0.2
     const marginX = Math.round(correctedWidth * marginPercent)
     const marginY = Math.round(correctedHeight * marginPercent)
 
     console.log(`[v0] Card dimensions: ${correctedWidth}x${correctedHeight}, margins: ${marginX}x${marginY}`)
 
-    // Helper function to completely strip all transforms from an element and ALL descendants
-    const stripAllTransforms = (element: HTMLElement) => {
-      // Reset this element's transforms
-      element.style.transform = "none"
-      element.style.webkitTransform = "none"
-      element.style.transformStyle = "flat"
-      element.style.webkitTransformStyle = "flat"
-      element.style.backfaceVisibility = "visible"
-      element.style.webkitBackfaceVisibility = "visible"
-      element.style.perspective = "none"
-      element.style.webkitPerspective = "none"
-
-      // Recursively strip all children
-      const children = element.querySelectorAll("*")
-      children.forEach((child) => {
-        const el = child as HTMLElement
-        if (el.style) {
-          el.style.transform = "none"
-          el.style.webkitTransform = "none"
-          el.style.transformStyle = "flat"
-          el.style.webkitTransformStyle = "flat"
-          el.style.backfaceVisibility = "visible"
-          el.style.webkitBackfaceVisibility = "visible"
-          el.style.perspective = "none"
-          el.style.webkitPerspective = "none"
-          el.style.overflowWrap = "anywhere"
-          el.style.wordBreak = "break-word"
-        }
-      })
-    }
+    const shadowPadding = 60 // Enough for shadow-2xl
 
     const captureCardSide = async (sideType: "front" | "back"): Promise<HTMLCanvasElement> => {
+      // Create a specific capture of the side
+      // We perform the capture on the ORIGINAL element but manipulate the CLONE inside html2canvas
       const sideElement = container.querySelector(`[data-card-side="${sideType}"]`) as HTMLElement
       if (!sideElement) {
         throw new Error(`${sideType} side not found`)
       }
 
-      // Clone the side element
-      const clone = sideElement.cloneNode(true) as HTMLElement
+      // We need to wrap the target in a temporary container that allows for shadow capture
+      // But html2canvas captures the 'element' provided.
+      // Strategy: Clone the element manually first, wrap it, and then pass the wrapper to html2canvas.
 
-      // Create a wrapper that matches the card's visual appearance
+      const wrapperWidth = correctedWidth + shadowPadding * 2
+      const wrapperHeight = correctedHeight + shadowPadding * 2
+
       const wrapper = document.createElement("div")
-      wrapper.style.position = "fixed"
+      wrapper.style.position = "absolute" // fixed usually works but sometimes issues with scroll, absolute is safer if we append to body top
       wrapper.style.left = "-9999px"
       wrapper.style.top = "0"
-      wrapper.style.width = `${correctedWidth}px`
-      wrapper.style.height = `${correctedHeight}px`
-      wrapper.style.backgroundColor = "#f1f5f9"
-      wrapper.style.borderRadius = "24px"
-      wrapper.style.overflow = "hidden"
+      wrapper.style.width = `${wrapperWidth}px`
+      wrapper.style.height = `${wrapperHeight}px`
+      wrapper.style.display = "flex"
+      wrapper.style.justifyContent = "center"
+      wrapper.style.alignItems = "center"
+      wrapper.style.backgroundColor = bodyBg
+      wrapper.style.zIndex = "-1000"
 
-      // Style the clone to match the original card appearance
+      const clone = sideElement.cloneNode(true) as HTMLElement
+
+      // Basic reset on the root clone
       clone.style.position = "relative"
-      clone.style.width = "100%"
-      clone.style.height = "100%"
-      clone.style.display = "flex"
-      clone.style.flexDirection = "column"
-      clone.style.backgroundColor = "#f1f5f9"
-      clone.style.border = "4px solid #0047bb"
-      clone.style.borderRadius = "24px"
-      clone.style.padding = "32px"
-      clone.style.boxSizing = "border-box"
-
-      // CRITICAL: Strip ALL transforms from clone and all descendants
-      stripAllTransforms(clone)
-
-      // Make all content visible
+      clone.style.width = `${correctedWidth}px`
+      clone.style.height = `${correctedHeight}px`
+      clone.style.minHeight = `${correctedHeight}px`
+      clone.style.transform = "none"
+      clone.style.inset = "auto"
+      clone.style.margin = "0"
+      clone.style.backfaceVisibility = "visible"
       clone.style.visibility = "visible"
       clone.style.opacity = "1"
-
-      const gridElements = clone.querySelectorAll(".grid")
-      gridElements.forEach((grid) => {
-        const el = grid as HTMLElement
-        el.style.display = "grid"
-        el.style.gridTemplateColumns = "repeat(2, minmax(0, 1fr))"
-        el.style.gap = "12px"
-      })
+      clone.style.boxShadow = "none" // Let the shadow class on the element handle it? No, if we clone, the class `shadow-2xl` is there.
 
       wrapper.appendChild(clone)
       document.body.appendChild(wrapper)
 
-      await new Promise((resolve) => setTimeout(resolve, 100))
+      // Wait a tick for DOM to settle
+      await new Promise((r) => setTimeout(r, 50))
 
       try {
         const canvas = await html2canvas(wrapper, {
-          backgroundColor: "#f1f5f9",
-          scale: 3,
-          width: correctedWidth,
-          height: correctedHeight,
+          backgroundColor: bodyBg,
+          scale: 3, // High quality
+          width: wrapperWidth,
+          height: wrapperHeight,
           logging: false,
           useCORS: true,
-          allowTaint: false,
-          removeContainer: false,
+          allowTaint: true, // Allow taint might help with some images if CORS is tricky, though usually false is safer
+          onclone: (clonedDoc, clonedElement) => {
+            // FIX 1: Remove "Onchain Wrapped" text
+            // It has class containing 'tracking-[0.2em]' and text content 'Onchain Wrapped'
+            const paragraphs = Array.from(clonedElement.querySelectorAll('p'))
+            paragraphs.forEach(p => {
+              if (p.textContent?.includes('Onchain Wrapped')) {
+                p.style.display = 'none'
+              }
+              // FIX 4: Score Overlay - Increase margin for "Score" label
+              if (p.textContent?.trim() === 'Score') {
+                p.style.marginTop = '1rem' // Increase spacing from the number
+                p.style.position = 'relative'
+                p.style.zIndex = '10'
+              }
+            })
+
+            // FIX 2: Force SVG Dimensions (Base Logo)
+            const svgs = clonedElement.querySelectorAll('svg')
+            svgs.forEach(svg => {
+              // The Base logo usually has path data
+              // We can identify it by structure or just ensure ALL SVGs have dimensions
+              // The logo in code has class "mx-auto" usually.
+              if (svg.getAttribute('viewBox') === "0 0 1280 323.84") {
+                svg.style.width = "80px" // Explicit width for consistent render
+                svg.style.height = "auto"
+                svg.style.display = "block"
+                svg.style.visibility = "visible"
+              }
+            })
+
+            // FIX 3: Fix Cut-off Text (Overflow)
+            // Target divs with overflow-hidden that contain text
+            const overflowingDivs = clonedElement.querySelectorAll('.overflow-hidden')
+            overflowingDivs.forEach((div) => {
+              // If it looks like a text container (has span or p children)
+              if (div.querySelector('span, p')) {
+                (div as HTMLElement).style.overflow = 'visible'
+              }
+            })
+            // Explicitly target the values container
+            const valueContainers = clonedElement.querySelectorAll('.break-words')
+            valueContainers.forEach(el => {
+              const parent = el.parentElement
+              if (parent) {
+                parent.style.overflow = 'visible'
+                parent.style.height = 'auto' // Allow expansion
+                parent.style.maxHeight = 'none'
+              }
+            })
+
+            // FIX 5: Progress Bar
+            // Find the progress bar container using its class pattern or structure
+            const progressBars = clonedElement.querySelectorAll('.bg-crosshatch-dense')
+            progressBars.forEach(bar => {
+              const el = bar as HTMLElement
+              // Force a calculated width if it was 0?
+              // The style attribute should be cloned. 
+              // We ensure it has a background color fallback in case the crosshatch pattern fails
+              el.style.backgroundColor = 'currentColor'
+              el.style.opacity = '0.8' // reduced opacity if solid color
+              // Force min-height to ensure visibility
+              el.style.minHeight = '100%'
+            })
+
+            // General Text rendering safety
+            const textElements = clonedElement.querySelectorAll('h1, h2, p, span, div')
+            textElements.forEach(el => {
+              (el as HTMLElement).style.textRendering = 'geometricPrecision'
+            })
+          }
         })
         return canvas
       } finally {
@@ -791,11 +840,19 @@ export async function downloadCardAsJPG(address?: string, side: "front" | "back"
       )
     }
 
+    // Capture Front and Back
+    // High Res Calculation
+    const scale = 3
+    const marginXScaled = marginX * scale
+    const marginYScaled = marginY * scale
+    const gapScaled = Math.round(correctedWidth * 0.1) * scale
+    const correctedWidthScaled = correctedWidth * scale
+    const correctedHeightScaled = correctedHeight * scale
+    const shadowPaddingScaled = shadowPadding * scale
+
     if (side === "both") {
-      // Both sides: front on left, back on right with gap
-      const gap = 40
-      const totalWidth = marginX + correctedWidth + gap + correctedWidth + marginX
-      const totalHeight = marginY + correctedHeight + marginY
+      const totalWidth = marginXScaled * 2 + correctedWidthScaled * 2 + gapScaled
+      const totalHeight = marginYScaled * 2 + correctedHeightScaled
 
       const canvas = document.createElement("canvas")
       canvas.width = totalWidth
@@ -803,23 +860,27 @@ export async function downloadCardAsJPG(address?: string, side: "front" | "back"
       const ctx = canvas.getContext("2d")
       if (!ctx) throw new Error("Failed to create canvas context")
 
-      // Fill with consistent background
-      ctx.fillStyle = "#f1f5f9"
+      ctx.fillStyle = bodyBg
       ctx.fillRect(0, 0, canvas.width, canvas.height)
 
-      // Capture and draw front (left)
+      // Front
       const frontCanvas = await captureCardSide("front")
-      ctx.drawImage(frontCanvas, marginX, marginY, correctedWidth, correctedHeight)
+      // Draw it at: Margin - Padding
+      const x1 = marginXScaled - shadowPaddingScaled
+      const y = marginYScaled - shadowPaddingScaled
+      ctx.drawImage(frontCanvas, x1, y)
 
-      // Capture and draw back (right)
+      // Back
       const backCanvas = await captureCardSide("back")
-      ctx.drawImage(backCanvas, marginX + correctedWidth + gap, marginY, correctedWidth, correctedHeight)
+      // x2 = Margin + Card + Gap - Padding
+      const x2 = marginXScaled + correctedWidthScaled + gapScaled - shadowPaddingScaled
+      ctx.drawImage(backCanvas, x2, y)
 
       downloadBlob(canvas, `base-wrapped-2025-${address?.slice(0, 8) || "card"}-both.jpg`)
+
     } else {
-      // Single side with 20% margins
-      const totalWidth = marginX * 2 + correctedWidth
-      const totalHeight = marginY * 2 + correctedHeight
+      const totalWidth = marginXScaled * 2 + correctedWidthScaled
+      const totalHeight = marginYScaled * 2 + correctedHeightScaled
 
       const canvas = document.createElement("canvas")
       canvas.width = totalWidth
@@ -827,12 +888,13 @@ export async function downloadCardAsJPG(address?: string, side: "front" | "back"
       const ctx = canvas.getContext("2d")
       if (!ctx) throw new Error("Failed to create canvas context")
 
-      // Fill with consistent background
-      ctx.fillStyle = "#f1f5f9"
+      ctx.fillStyle = bodyBg
       ctx.fillRect(0, 0, canvas.width, canvas.height)
 
       const sideCanvas = await captureCardSide(side)
-      ctx.drawImage(sideCanvas, marginX, marginY, correctedWidth, correctedHeight)
+      const x = marginXScaled - shadowPaddingScaled
+      const y = marginYScaled - shadowPaddingScaled
+      ctx.drawImage(sideCanvas, x, y)
 
       downloadBlob(canvas, `base-wrapped-2025-${address?.slice(0, 8) || "card"}-${side}.jpg`)
     }
