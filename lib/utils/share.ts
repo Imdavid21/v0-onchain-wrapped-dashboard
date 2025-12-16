@@ -76,6 +76,35 @@ export async function generateWrappedCardImage(cardElement: HTMLElement, format:
         const clonedElement = clonedDoc.querySelector("[data-pokemon-card]") as HTMLElement
         if (clonedElement) {
           clonedElement.style.cursor = "default"
+
+          // FIX 1: Remove "Onchain Wrapped" footer text
+          const footerTexts = clonedElement.querySelectorAll("p, span, div")
+          footerTexts.forEach((el) => {
+            const text = el.textContent?.trim().toLowerCase()
+            if (text === "onchain wrapped" || text === "no transactions") {
+              ;(el as HTMLElement).style.display = "none"
+            }
+          })
+
+          // FIX 2: Force SVG Dimensions (Base Logo) and ensure visibility
+          const svgs = clonedElement.querySelectorAll("svg")
+          svgs.forEach((svg) => {
+            if (svg.getAttribute("viewBox") === "0 0 1280 323.84") {
+              svg.style.width = "80px"
+              svg.style.height = "auto"
+              svg.style.display = "block"
+              svg.style.visibility = "visible"
+              svg.style.opacity = "1"
+              // Make sure parent containers are also visible
+              let parent = svg.parentElement
+              while (parent && parent !== clonedElement) {
+                parent.style.visibility = "visible"
+                parent.style.opacity = "1"
+                parent.style.display = parent.style.display || "block"
+                parent = parent.parentElement
+              }
+            }
+          })
         }
       },
     })
@@ -746,28 +775,33 @@ export async function downloadCardAsJPG(address?: string, side: "front" | "back"
           useCORS: true,
           allowTaint: true, // Allow taint might help with some images if CORS is tricky, though usually false is safer
           onclone: (clonedDoc, clonedElement) => {
-            // FIX 1: Remove "Onchain Wrapped" text
-            // It has class containing 'tracking-[0.2em]' and text content 'Onchain Wrapped'
-            const paragraphs = Array.from(clonedElement.querySelectorAll('p'))
-            paragraphs.forEach(p => {
-              if (p.textContent?.includes('Onchain Wrapped')) {
-                p.style.display = 'none'
+            const paragraphs = Array.from(clonedElement.querySelectorAll("p"))
+            paragraphs.forEach((p) => {
+              const text = p.textContent?.trim() || ""
+              // Remove subtexts that appear under main values
+              if (text.includes("txs") || text === "unique" || text.toLowerCase().includes("transfer")) {
+                // Check if this is a subtext (smaller, lighter color)
+                const styles = window.getComputedStyle(p)
+                if (styles.fontSize && Number.parseFloat(styles.fontSize) < 14) {
+                  p.style.display = "none"
+                }
               }
+
               // FIX 4: Score Overlay - Increase margin for "Score" label
-              if (p.textContent?.trim() === 'Score') {
-                p.style.marginTop = '1rem' // Increase spacing from the number
-                p.style.position = 'relative'
-                p.style.zIndex = '10'
+              if (p.textContent?.trim() === "Score") {
+                p.style.marginTop = "1rem" // Increase spacing from the number
+                p.style.position = "relative"
+                p.style.zIndex = "10"
               }
             })
 
             // FIX 2: Force SVG Dimensions (Base Logo)
-            const svgs = clonedElement.querySelectorAll('svg')
-            svgs.forEach(svg => {
+            const svgs = clonedElement.querySelectorAll("svg")
+            svgs.forEach((svg) => {
               // The Base logo usually has path data
               // We can identify it by structure or just ensure ALL SVGs have dimensions
               // The logo in code has class "mx-auto" usually.
-              if (svg.getAttribute('viewBox') === "0 0 1280 323.84") {
+              if (svg.getAttribute("viewBox") === "0 0 1280 323.84") {
                 svg.style.width = "80px" // Explicit width for consistent render
                 svg.style.height = "auto"
                 svg.style.display = "block"
@@ -777,44 +811,44 @@ export async function downloadCardAsJPG(address?: string, side: "front" | "back"
 
             // FIX 3: Fix Cut-off Text (Overflow)
             // Target divs with overflow-hidden that contain text
-            const overflowingDivs = clonedElement.querySelectorAll('.overflow-hidden')
+            const overflowingDivs = clonedElement.querySelectorAll(".overflow-hidden")
             overflowingDivs.forEach((div) => {
               // If it looks like a text container (has span or p children)
-              if (div.querySelector('span, p')) {
-                (div as HTMLElement).style.overflow = 'visible'
+              if (div.querySelector("span, p")) {
+                ;(div as HTMLElement).style.overflow = "visible"
               }
             })
             // Explicitly target the values container
-            const valueContainers = clonedElement.querySelectorAll('.break-words')
-            valueContainers.forEach(el => {
+            const valueContainers = clonedElement.querySelectorAll(".break-words")
+            valueContainers.forEach((el) => {
               const parent = el.parentElement
               if (parent) {
-                parent.style.overflow = 'visible'
-                parent.style.height = 'auto' // Allow expansion
-                parent.style.maxHeight = 'none'
+                parent.style.overflow = "visible"
+                parent.style.height = "auto" // Allow expansion
+                parent.style.maxHeight = "none"
               }
             })
 
             // FIX 5: Progress Bar
             // Find the progress bar container using its class pattern or structure
-            const progressBars = clonedElement.querySelectorAll('.bg-crosshatch-dense')
-            progressBars.forEach(bar => {
+            const progressBars = clonedElement.querySelectorAll(".bg-crosshatch-dense")
+            progressBars.forEach((bar) => {
               const el = bar as HTMLElement
               // Force a calculated width if it was 0?
-              // The style attribute should be cloned. 
+              // The style attribute should be cloned.
               // We ensure it has a background color fallback in case the crosshatch pattern fails
-              el.style.backgroundColor = 'currentColor'
-              el.style.opacity = '0.8' // reduced opacity if solid color
+              el.style.backgroundColor = "currentColor"
+              el.style.opacity = "0.8" // reduced opacity if solid color
               // Force min-height to ensure visibility
-              el.style.minHeight = '100%'
+              el.style.minHeight = "100%"
             })
 
             // General Text rendering safety
-            const textElements = clonedElement.querySelectorAll('h1, h2, p, span, div')
-            textElements.forEach(el => {
-              (el as HTMLElement).style.textRendering = 'geometricPrecision'
+            const textElements = clonedElement.querySelectorAll("h1, h2, p, span, div")
+            textElements.forEach((el) => {
+              ;(el as HTMLElement).style.textRendering = "geometricPrecision"
             })
-          }
+          },
         })
         return canvas
       } finally {
@@ -877,7 +911,6 @@ export async function downloadCardAsJPG(address?: string, side: "front" | "back"
       ctx.drawImage(backCanvas, x2, y)
 
       downloadBlob(canvas, `base-wrapped-2025-${address?.slice(0, 8) || "card"}-both.jpg`)
-
     } else {
       const totalWidth = marginXScaled * 2 + correctedWidthScaled
       const totalHeight = marginYScaled * 2 + correctedHeightScaled

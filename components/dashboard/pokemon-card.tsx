@@ -119,7 +119,6 @@ export function PokemonCard({ data, address, isLoading }: PokemonCardProps) {
     {
       label: "MOST ACTIVE",
       value: data.summary?.mostActiveDayOfWeek || "N/A",
-      description: `${data.transactions?.mostActiveDay?.transactionCount || 0} txs`,
       icon: Zap,
     },
     {
@@ -127,13 +126,11 @@ export function PokemonCard({ data, address, isLoading }: PokemonCardProps) {
       value: data.transactions?.largestTransaction?.valueUSD
         ? `$${formatCurrency(Number.parseFloat(data.transactions.largestTransaction.valueUSD))}`
         : "N/A",
-      description: data.transactions?.largestTransaction?.type || "",
       icon: DollarSign,
     },
     {
       label: "WALLETS",
       value: data.social?.uniqueWalletsInteractedWith || 0,
-      description: "unique",
       icon: Users,
     },
   ]
@@ -180,9 +177,9 @@ export function PokemonCard({ data, address, isLoading }: PokemonCardProps) {
                   background: `radial-gradient(circle, var(--foreground) 0%, transparent 70%)`,
                 }}
               />
-              <div className="relative z-10 text-center">
-                <div className={`text-6xl font-black ${getScoreColor(chainScore)}`}>{animatedScore}</div>
-                <p className="text-sm font-bold uppercase tracking-wider opacity-60 mt-1">Score</p>
+              <div className="relative z-10 flex flex-col items-center justify-center">
+                <div className={`text-6xl font-black leading-none ${getScoreColor(chainScore)}`}>{animatedScore}</div>
+                <p className="text-sm font-bold uppercase tracking-wider opacity-60 mt-2">Score</p>
               </div>
             </div>
             <div className="absolute -top-2 -right-2 w-16 h-16 bg-foreground border-4 border-background rounded-full flex items-center justify-center shadow-lg">
@@ -268,9 +265,6 @@ export function PokemonCard({ data, address, isLoading }: PokemonCardProps) {
       <div className="absolute bottom-4 right-4 w-6 h-6 border-b-4 border-r-4 border-foreground opacity-30" />
       <div className="absolute inset-0 bg-hatch opacity-[0.02] pointer-events-none" />
       {children}
-      <div className="absolute bottom-6 left-1/2 -translate-x-1/2 opacity-20 pointer-events-none">
-        <p className="text-[10px] font-mono uppercase tracking-[0.2em]">Onchain Wrapped</p>
-      </div>
     </div>
   )
 

@@ -52,7 +52,6 @@ export function InsightsSection({ data }: InsightsSectionProps) {
     {
       label: "MOST ACTIVE DAY",
       value: data.summary?.mostActiveDayOfWeek || "N/A",
-      description: `${data.transactions?.mostActiveDay?.transactionCount || 0} txs`,
       icon: Zap,
     },
     {
@@ -66,13 +65,11 @@ export function InsightsSection({ data }: InsightsSectionProps) {
       value: data.transactions?.largestTransaction?.valueUSD
         ? `$${formatCurrency(Number.parseFloat(data.transactions.largestTransaction.valueUSD))}`
         : "N/A",
-      description: data.transactions?.largestTransaction?.type || "transaction",
       icon: DollarSign,
     },
     {
       label: "WALLETS INTERACTED",
       value: data.social?.uniqueWalletsInteractedWith || 0,
-      description: "unique addresses",
       icon: Users,
     },
   ]
