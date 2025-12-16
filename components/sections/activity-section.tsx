@@ -3,6 +3,7 @@
 import type { OnchainWrappedData } from "@/types/onchain-wrapped"
 import { Card } from "@/components/ui/card"
 import { Activity, TrendingUp, Calendar } from "lucide-react"
+import { formatTransactionCount } from "@/lib/utils/format"
 
 interface ActivitySectionProps {
   data: OnchainWrappedData
@@ -32,7 +33,7 @@ export function ActivitySection({ data }: ActivitySectionProps) {
             <Activity className="w-8 h-8 text-primary" />
           </div>
           <div>
-            <div className="text-5xl font-bold text-primary">{stats.totalTransactions}</div>
+            <div className="text-5xl font-bold text-primary">{formatTransactionCount(stats.totalTransactions)}</div>
             <p className="text-sm text-muted-foreground mt-2">Total Transactions</p>
           </div>
         </Card>

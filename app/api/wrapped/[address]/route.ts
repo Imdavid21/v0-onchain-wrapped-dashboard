@@ -1,19 +1,25 @@
 import { type NextRequest, NextResponse } from "next/server"
-import { AlchemyDataService } from "@/lib/api/alchemy-service"
-import { GoldRushDataService } from "@/lib/api/goldrush-service"
+import { MoralisService } from "@/lib/api/moralis-service"
 import { computeWrappedAnalytics } from "@/lib/analytics/wrapped-analytics"
 import type { IBlockchainDataService } from "@/lib/api/data-service.interface"
+import { resolveAddressOrName, isValidAddress } from "@/lib/utils/address-resolver"
 
 const CACHE_VALIDITY_HOURS = 24
 
 async function getDataService(): Promise<IBlockchainDataService> {
-  if (process.env.ALCHEMY_API_KEY && process.env.ALCHEMY_API_KEY.length >= 30) {
-    return new AlchemyDataService()
-  } else if (process.env.GOLDRUSH_API_KEY && process.env.GOLDRUSH_API_KEY.length > 0) {
-    return new GoldRushDataService()
-  } else {
-    // Default to GoldRush
-    return new GoldRushDataService()
+  console.log("[v0] [API] Initializing Moralis data service")
+
+  try {
+    const service = new MoralisService()
+    console.log("[v0] [API] Moralis service initialized successfully")
+    return service
+  } catch (error) {
+    console.error("[v0] [API] FAILED to initialize Moralis service:", error)
+    if (error instanceof Error) {
+      console.error("[v0] [API] Error message:", error.message)
+      console.error("[v0] [API] Error stack:", error.stack)
+    }
+    throw error
   }
 }
 
@@ -40,53 +46,81 @@ async function getSupabaseClient() {
   }
 }
 
-export async function GET(request: NextRequest, { params }: { params: Promise<{ address: string }> }) {
+export async function GET(request: NextRequest, { params }: { params: { address: string } }) {
   try {
-    const { address } = await params
+    console.log("[v0] [API] ========== API REQUEST START ==========")
 
-    if (!address) {
+    const { address: inputAddress } = params
+    const { searchParams } = new URL(request.url)
+    const forceRefresh = searchParams.get("refresh") === "true"
+
+    if (!inputAddress) {
+      console.error("[v0] [API] ERROR: No address provided")
       return NextResponse.json({ error: "Address is required" }, { status: 400 })
     }
 
-    // Validate Ethereum address format
-    if (!/^0x[a-fA-F0-9]{40}$/.test(address)) {
-      return NextResponse.json({ error: "Invalid Ethereum address" }, { status: 400 })
+    console.log("[v0] [API] Resolving address/name:", inputAddress)
+    let address: string | null = inputAddress
+
+    if (!isValidAddress(inputAddress)) {
+      // Try to resolve as ENS/Basename
+      address = await resolveAddressOrName(inputAddress)
+
+      if (!address) {
+        console.error("[v0] [API] ERROR: Failed to resolve name to address:", inputAddress)
+        return NextResponse.json(
+          { error: "Invalid address or name. Could not resolve to an Ethereum address." },
+          { status: 400 },
+        )
+      }
+
+      console.log("[v0] [API] Successfully resolved", inputAddress, "to", address)
     }
 
-    console.log("[API] Fetching wrapped data for address:", address)
+    // Normalize to lowercase for consistency
+    address = address.toLowerCase()
 
-    const supabase = await getSupabaseClient()
+    console.log("[v0] [API] Fetching wrapped data for address:", address)
 
-    if (supabase) {
-      try {
-        const { data: cachedData, error: cacheError } = await supabase
-          .from("wrapped_cache")
-          .select("wrapped_data, updated_at")
-          .eq("address", address.toLowerCase())
-          .single()
+    if (!forceRefresh) {
+      const supabase = await getSupabaseClient()
+      if (supabase) {
+        try {
+          const { data: cachedData, error: cacheError } = await supabase
+            .from("wrapped_data_cache")
+            .select("*")
+            .eq("address", address)
+            .maybeSingle() // Use maybeSingle() instead of single() to handle 0 rows
 
-        if (!cacheError && cachedData) {
-          const cacheAge = Date.now() - new Date(cachedData.updated_at).getTime()
-          const cacheAgeHours = cacheAge / (1000 * 60 * 60)
+          if (cachedData && !cacheError && cachedData.data) {
+            const cacheAge = Date.now() - new Date(cachedData.updated_at).getTime()
+            const cacheValidMs = CACHE_VALIDITY_HOURS * 60 * 60 * 1000
 
-          // If cache is valid (less than 24 hours old), return cached data
-          if (cacheAgeHours < CACHE_VALIDITY_HOURS) {
-            console.log(`[API] Returning cached data for ${address} (${cacheAgeHours.toFixed(2)} hours old)`)
-            return NextResponse.json(cachedData.wrapped_data)
+            const hasTransactions = cachedData.data?.transactions?.totalTransactions > 0
+
+            if (cacheAge < cacheValidMs && hasTransactions) {
+              console.log("[v0] [API] Returning valid cached data (age:", Math.floor(cacheAge / 1000 / 60), "minutes)")
+              return NextResponse.json(cachedData.data)
+            } else if (!hasTransactions) {
+              console.log("[v0] [API] Cached data is empty, fetching fresh data")
+            } else {
+              console.log("[v0] [API] Cached data expired, fetching fresh data")
+            }
+          } else if (cacheError) {
+            console.warn("[v0] [API] Cache query error:", cacheError.message)
           } else {
-            console.log(
-              `[API] Cache expired for ${address} (${cacheAgeHours.toFixed(2)} hours old), fetching fresh data`,
-            )
+            console.log("[v0] [API] No cached data found, fetching fresh data")
           }
-        } else {
-          console.log(`[API] No cache found for ${address}, fetching fresh data`)
+        } catch (err) {
+          console.warn("[v0] [API] Cache check failed, proceeding with fresh fetch:", err)
         }
-      } catch (cacheError) {
-        console.warn("[API] Cache lookup failed, continuing without cache:", cacheError)
       }
     } else {
-      console.log("[API] Supabase not configured, skipping cache lookup")
+      console.log("[v0] [API] Force refresh requested - fetching fresh data")
     }
+
+    console.log("[v0] [API] ========== INITIALIZING DATA SERVICE ==========")
+    console.log("[v0] [API] CDP_CLIENT_API_KEY present:", !!process.env.CDP_CLIENT_API_KEY)
 
     const timeRange = {
       startDate: new Date("2025-01-01"),
@@ -94,7 +128,20 @@ export async function GET(request: NextRequest, { params }: { params: Promise<{ 
       label: "2025",
     }
 
-    const dataService = await getDataService()
+    let dataService: IBlockchainDataService
+    try {
+      dataService = await getDataService()
+      console.log("[v0] [API] Data service initialized successfully")
+    } catch (error) {
+      console.error("[v0] [API] Data service initialization failed:", error)
+      return NextResponse.json(
+        {
+          error: "Data service initialization failed",
+          details: error instanceof Error ? error.message : "Unknown error",
+        },
+        { status: 500 },
+      )
+    }
 
     // Add timeout wrapper for external API calls
     const withTimeout = (promise: Promise<any>, timeoutMs: number, label: string): Promise<any> => {
@@ -104,52 +151,39 @@ export async function GET(request: NextRequest, { params }: { params: Promise<{ 
       return Promise.race([promise, timeoutPromise])
     }
 
-    console.log("[API] Starting parallel data fetching...")
+    console.log("[v0] [API] Starting parallel data fetching...")
+    const startTime = Date.now()
 
     const fetchPromises = [
       withTimeout(dataService.getTransactions(address, timeRange), 30000, "Transactions").catch((err) => {
-        console.warn("[API] Transactions fetch failed:", err.message)
+        console.error("[v0] [API] Transactions fetch failed:", err.message)
         return []
       }),
       withTimeout(dataService.getTokenBalances(address), 15000, "Token Balances").catch((err) => {
-        console.warn("[API] Token balances fetch failed:", err.message)
+        console.error("[v0] [API] Token balances fetch failed:", err.message)
         return []
       }),
       withTimeout(dataService.getNFTBalances(address), 15000, "NFT Balances").catch((err) => {
-        console.warn("[API] NFT balances fetch failed:", err.message)
+        console.error("[v0] [API] NFT balances fetch failed:", err.message)
         return []
       }),
-      // Try Alchemy first for token transfers (better support), fall back to main service
-      withTimeout(
-        (async () => {
-          const alchemyService = new AlchemyDataService()
-          try {
-            const result = await alchemyService.getTokenTransfers(address, timeRange)
-            if (result.length > 0) return result
-          } catch (error) {
-            console.warn("[API] Alchemy token transfers failed, trying fallback:", (error as Error).message)
-          }
-          // Fallback to main service
-          return await dataService.getTokenTransfers(address, timeRange)
-        })(),
-        20000,
-        "Token Transfers",
-      ).catch((err) => {
-        console.warn("[API] Token transfers fetch failed:", err.message)
+      withTimeout(dataService.getTokenTransfers(address, timeRange), 20000, "Token Transfers").catch((err) => {
+        console.error("[v0] [API] Token transfers fetch failed:", err.message)
         return []
       }),
       withTimeout(dataService.getNFTTransfers(address, timeRange), 20000, "NFT Transfers").catch((err) => {
-        console.warn("[API] NFT transfers fetch failed:", err.message)
+        console.error("[v0] [API] NFT transfers fetch failed:", err.message)
         return []
       }),
     ]
 
     const [transactions, tokenBalances, nftBalances, tokenTransfers, nftTransfers] = await Promise.all(fetchPromises)
 
-    console.log("[API] Data fetching completed")
+    const fetchTime = Date.now() - startTime
+    console.log("[v0] [API] Data fetching completed in", fetchTime, "ms")
 
     console.log(
-      "[API] Data fetched - Transactions:",
+      "[v0] [API] Data fetched - Transactions:",
       transactions.length,
       "Tokens:",
       tokenBalances.length,
@@ -171,14 +205,17 @@ export async function GET(request: NextRequest, { params }: { params: Promise<{ 
     }
 
     // Process raw data through analytics engine
+    console.log("[v0] [API] Processing analytics...")
     const analyticsData = await computeWrappedAnalytics(rawData)
+    console.log("[v0] [API] Analytics computed successfully")
 
+    const supabase = await getSupabaseClient()
     if (supabase) {
       try {
-        const { error: upsertError } = await supabase.from("wrapped_cache").upsert(
+        const { error: upsertError } = await supabase.from("wrapped_data_cache").upsert(
           {
-            address: address.toLowerCase(),
-            wrapped_data: analyticsData,
+            address: address,
+            data: analyticsData,
             updated_at: new Date().toISOString(),
           },
           {
@@ -187,19 +224,32 @@ export async function GET(request: NextRequest, { params }: { params: Promise<{ 
         )
 
         if (upsertError) {
-          console.warn("[API] Failed to cache data:", upsertError.message)
+          console.warn("[v0] [API] Failed to cache data:", upsertError.message)
         } else {
-          console.log("[API] Successfully cached data for", address)
+          console.log("[v0] [API] ✅ Successfully cached comprehensive data for", address)
+          console.log("[v0] [API] Cached data includes:", {
+            transactions: analyticsData.transactions?.totalTransactions || 0,
+            tokens: analyticsData.tokens?.uniqueTokensInteracted || 0,
+            nfts: analyticsData.nfts?.uniqueCollectionsOwned || 0,
+            score: analyticsData.summary?.chainScore || 0,
+          })
         }
-      } catch (cacheError) {
-        console.warn("[API] Failed to save to cache:", cacheError)
-        // Don't fail the request if caching fails
+      } catch (err) {
+        console.warn("[v0] [API] Cache save failed:", err)
       }
     }
 
+    console.log("[v0] [API] ========== API REQUEST END (SUCCESS) ==========")
     return NextResponse.json(analyticsData)
   } catch (error) {
-    console.error("[API] Error in wrapped API route:", error)
+    console.error("[v0] [API] ========== CRITICAL ERROR in wrapped API route ==========")
+    console.error("[v0] [API] Error:", error)
+    if (error instanceof Error) {
+      console.error("[v0] [API] Error name:", error.name)
+      console.error("[v0] [API] Error message:", error.message)
+      console.error("[v0] [API] Error stack:", error.stack)
+    }
+    console.error("[v0] [API] ========== API REQUEST END (ERROR) ==========")
     return NextResponse.json(
       { error: "Failed to fetch wrapped data", details: error instanceof Error ? error.message : "Unknown error" },
       { status: 500 },

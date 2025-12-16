@@ -3,8 +3,7 @@
 import { useEffect, useState } from "react"
 import type { WrappedData } from "@/types/onchain-wrapped"
 import { Trophy, TrendingUp, Activity, Flame, Calendar, ArrowDownRight, Zap, Users, DollarSign } from "lucide-react"
-import { useName } from "@coinbase/onchainkit/identity"
-import { base } from "viem/chains"
+import { formatTransactionCount } from "@/lib/utils/format"
 
 interface ChainScoreCardProps {
   data: WrappedData
@@ -15,17 +14,6 @@ interface ChainScoreCardProps {
 export function ChainScoreCard({ data, address, isLoading }: ChainScoreCardProps) {
   const [animatedScore, setAnimatedScore] = useState(0)
   const chainScore = data.summary?.chainScore || 0
-
-  const { data: baseName, isLoading: isLoadingBaseName } = useName({
-    address: address as `0x${string}`,
-    chain: base,
-  })
-
-  console.log("[v0] Base Name display:", {
-    address,
-    baseName,
-    isLoading: isLoadingBaseName,
-  })
 
   const formatAddress = (addr: string) => `${addr.slice(0, 6)}...${addr.slice(-4)}`
 
@@ -85,6 +73,7 @@ export function ChainScoreCard({ data, address, isLoading }: ChainScoreCardProps
     {
       label: "TRANSACTIONS",
       value: data.transactions?.totalTransactions || 0,
+      formatted: formatTransactionCount(data.transactions?.totalTransactions || 0),
       icon: Activity,
     },
     {
@@ -284,13 +273,7 @@ export function ChainScoreCard({ data, address, isLoading }: ChainScoreCardProps
             {address && (
               <div className="inline-flex border-2 border-foreground px-4 py-2 bg-foreground/10 rounded-lg">
                 <span className="font-mono text-sm font-bold uppercase tracking-wider text-foreground">
-                  {isLoadingBaseName ? (
-                    <span className="opacity-50">Loading...</span>
-                  ) : baseName ? (
-                    <span className="lowercase">{baseName}</span>
-                  ) : (
-                    formatAddress(address)
-                  )}
+                  {formatAddress(address)}
                 </span>
               </div>
             )}
@@ -373,13 +356,15 @@ export function ChainScoreCard({ data, address, isLoading }: ChainScoreCardProps
                 <div className="space-y-1">
                   <span className="text-xl font-black block">
                     {stat.prefix}
-                    {typeof stat.value === "string"
-                      ? stat.value
-                      : stat.suffix === "%"
-                        ? stat.value.toFixed(1)
-                        : stat.prefix === "$"
-                          ? formatCurrency(stat.value)
-                          : stat.value.toLocaleString()}
+                    {stat.formatted !== undefined
+                      ? stat.formatted
+                      : typeof stat.value === "string"
+                        ? stat.value
+                        : stat.suffix === "%"
+                          ? stat.value.toFixed(1)
+                          : stat.prefix === "$"
+                            ? formatCurrency(stat.value)
+                            : stat.value.toLocaleString()}
                     {stat.suffix}
                   </span>
                   {stat.description && <p className="text-xs font-mono opacity-50">{stat.description}</p>}

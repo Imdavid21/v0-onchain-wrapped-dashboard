@@ -2,6 +2,7 @@
 
 import { Card } from "@/components/ui/card"
 import type { OnchainWrappedData } from "@/types/onchain-wrapped"
+import { formatTransactionCount } from "@/lib/utils/format"
 
 interface WrappedCardProps {
   data: OnchainWrappedData
@@ -34,7 +35,7 @@ export function WrappedCard({ data }: WrappedCardProps) {
             {/* Total Transactions */}
             <div className="space-y-2">
               <div className="text-5xl font-bold text-blueprint-blue">
-                {data.transactions?.totalTransactions?.toLocaleString() || "0"}
+                {formatTransactionCount(data.transactions?.totalTransactions || 0)}
               </div>
               <div className="text-xs font-mono uppercase tracking-widest text-blueprint-blue/60">TRANSACTIONS</div>
               <div className="h-1 w-full bg-blueprint-blue/20">

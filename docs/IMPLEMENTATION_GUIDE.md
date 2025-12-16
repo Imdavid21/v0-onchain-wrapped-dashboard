@@ -4,17 +4,12 @@
 
 ### 1. Choose Your Data Provider
 
-You need to select one blockchain data provider and configure it with an API key. The specification supports multiple options:
+You need to configure the Coinbase Developer Platform (CDP) as your blockchain data provider:
 
-#### Option A: Alchemy (Recommended) ⭐
-- **Pros**: Comprehensive Base support, excellent SDK, reliable infrastructure, ENS resolution
-- **Setup**: Get API key from [Alchemy Dashboard](https://dashboard.alchemy.com/)
-- **Env Var**: `ALCHEMY_API_KEY=your_key_here`
-
-#### Option B: GoldRush (Covalent)
-- **Pros**: Comprehensive Base support, historical data, good documentation
-- **Setup**: Get API key from [GoldRush Dashboard](https://goldrush.dev/)
-- **Env Var**: `GOLDRUSH_API_KEY=your_key_here`
+#### Coinbase Developer Platform (CDP) ⭐
+- **Pros**: Official Coinbase integration, native Base support, reliable infrastructure, JSON-RPC API
+- **Setup**: Get Client API key from [CDP Portal](https://portal.cdp.coinbase.com/products/onchain-data)
+- **Env Vars**: `CDP_API_KEY_ID` (server-side only - Client API Key for JSON-RPC)
 
 ### 2. Required Environment Variables
 
@@ -22,13 +17,12 @@ Add these to your Vercel project or `.env.local`:
 
 ```bash
 # OnchainKit (Required - client-side)
-NEXT_PUBLIC_ONCHAINKIT_PROJECT_ID=your_project_id
-NEXT_PUBLIC_CHAIN_ID=8453
+NEXT_PUBLIC_ONCHAINKIT_API_KEY=your_onchainkit_key
 
-# Data Provider API Keys (Choose ONE - server-side only)
-ALCHEMY_API_KEY=your_key  # Recommended
-# OR
-GOLDRUSH_API_KEY=your_key
+# Coinbase Developer Platform (Required - SERVER SIDE ONLY)
+# Get your Client API Key from: https://portal.cdp.coinbase.com/products/onchain-data
+# IMPORTANT: Use CDP_API_KEY_ID (without NEXT_PUBLIC prefix) to keep it server-side only
+CDP_API_KEY_ID=your_cdp_client_api_key
 
 # Optional
 NEXT_PUBLIC_WALLET_CONNECT_PROJECT_ID=your_wc_id
@@ -44,39 +38,32 @@ SUPABASE_SERVICE_ROLE_KEY=your_service_role_key
 The skeleton code has been provided. Here's what needs to be completed:
 
 #### Phase 1: Data Layer (Priority 1)
-1. **Complete Alchemy data service implementation** (Recommended)
-   - Files: `lib/api/alchemy-service.ts`
-   - Implement all interface methods
+1. **Complete CDP data service implementation**
+   - Files: `lib/api/cdp-service.ts`
+   - Uses CDP JSON-RPC API (cdp_listAddressTransactions, cdp_listBalances)
    - Transform API responses to internal types
    - Add error handling and retry logic
    - **Note**: API keys are server-side only and accessed via API routes
 
-2. **Complete GoldRush data service implementation** (Alternative)
-   - Files: `lib/api/goldrush-service.ts`
-   - Implement all interface methods
-   - Transform API responses to internal types
-   - Add error handling and retry logic
-   - **Note**: API keys are server-side only and accessed via API routes
-
-3. **Implement analytics engine**
+2. **Implement analytics engine**
    - Files: `lib/analytics/wrapped-analytics.ts`
    - Follow algorithms from specification
    - Add unit tests for calculations
 
 #### Phase 2: UI Components (Priority 2)
-4. **Create main page and dashboard**
+3. **Create main page and dashboard**
    - Files: `app/page.tsx`, `app/wrapped/[address]/page.tsx`
    - Add wallet connection UI
    - Implement time range selector
 
-5. **Build wrapped sections**
+4. **Build wrapped sections**
    - Files: `components/wrapped/sections/*`
    - Start with HeroSection and ActivityOverview
    - Add visualizations with Recharts
    - Implement scroll animations
 
 #### Phase 3: Polish (Priority 3)
-6. **Add advanced features**
+5. **Add advanced features**
    - Milestone detection
    - Share functionality
    - Performance optimization
@@ -89,7 +76,7 @@ The skeleton code has been provided. Here's what needs to be completed:
 npm install
 
 # Add required packages
-npm install @coinbase/onchainkit wagmi viem recharts framer-motion
+npm install @coinbase/onchainkit @coinbase/cdp-sdk wagmi viem recharts framer-motion
 
 # Run development server
 npm run dev
@@ -108,8 +95,10 @@ npm run build
 
 ### 6. Common Issues
 
-**Issue: "No blockchain data service configured"**
-- Solution: Add ALCHEMY_API_KEY or GOLDRUSH_API_KEY to environment variables (server-side only, without NEXT_PUBLIC_ prefix)
+**Issue: "CDP_API_KEY_ID not configured"**
+- Solution: Add CDP_API_KEY_ID (Client API Key) to environment variables in the Vars section of the in-chat sidebar
+- Get it from: https://portal.cdp.coinbase.com/products/onchain-data
+- IMPORTANT: Do NOT use NEXT_PUBLIC prefix - this should be server-side only
 
 **Issue: API rate limits**
 - Solution: Implement caching layer (see spec section 6)
@@ -144,8 +133,7 @@ components/wrapped/
 lib/
 ├── api/                         # Data fetching layer
 │   ├── data-service.interface.ts
-│   ├── alchemy-service.ts       # ✅ Complete (primary)
-│   └── goldrush-service.ts      # ✅ Complete (alternative)
+│   └── cdp-service.ts           # ✅ Complete (CDP)
 └── analytics/
     └── wrapped-analytics.ts     # ✅ Complete
 
@@ -157,6 +145,6 @@ types/
 
 For questions or issues:
 - Review the main spec: `docs/ONCHAIN_WRAPPED_SPEC.md`
-- Check OnchainKit docs: https://docs.base.org/onchainkit
-- Check Alchemy docs: https://docs.alchemy.com/
-- Check GoldRush docs: https://goldrush.dev/
+- Check OnchainKit docs: https://onchainkit.xyz
+- Check CDP Node docs: https://docs.cdp.coinbase.com/data/node/quickstart
+- Check CDP JSON-RPC API: https://docs.cdp.coinbase.com/api-reference/json-rpc-api/wallet-history

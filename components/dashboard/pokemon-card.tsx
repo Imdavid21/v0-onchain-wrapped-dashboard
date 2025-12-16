@@ -5,8 +5,6 @@ import type React from "react"
 import { useEffect, useState } from "react"
 import type { WrappedData } from "@/types/onchain-wrapped"
 import { Trophy, Activity, TrendingUp, Flame, Calendar, Zap, Users, DollarSign, ArrowDownRight } from "lucide-react"
-import { useName } from "@coinbase/onchainkit/identity"
-import { base } from "viem/chains"
 
 interface PokemonCardProps {
   data: WrappedData
@@ -18,11 +16,6 @@ export function PokemonCard({ data, address, isLoading }: PokemonCardProps) {
   const [isFlipped, setIsFlipped] = useState(false)
   const [animatedScore, setAnimatedScore] = useState(0)
   const chainScore = data.summary?.chainScore || 0
-
-  const { data: baseName, isLoading: isLoadingBaseName } = useName({
-    address: address as `0x${string}`,
-    chain: base,
-  })
 
   const formatAddress = (addr: string) => `${addr.slice(0, 6)}...${addr.slice(-4)}`
 
@@ -100,7 +93,10 @@ export function PokemonCard({ data, address, isLoading }: PokemonCardProps) {
       ? [
           {
             label: "TOP TOKEN",
-            value: data.tokens?.topTokensByTransactionCount?.[0]?.symbol || "",
+            value:
+              data.tokens?.topTokensByTransactionCount?.[0]?.name ||
+              data.tokens?.topTokensByTransactionCount?.[0]?.symbol ||
+              "",
             suffix: ` (${data.tokens?.topTokensByTransactionCount?.[0]?.transactionCount || 0}x)`,
             icon: TrendingUp,
           },
@@ -166,15 +162,7 @@ export function PokemonCard({ data, address, isLoading }: PokemonCardProps) {
           </p>
         </div>
         <h1 className="text-3xl font-black uppercase tracking-tight leading-tight">
-          {isLoadingBaseName ? (
-            <span className="opacity-50">Loading...</span>
-          ) : baseName ? (
-            <span className="lowercase">{baseName}</span>
-          ) : address ? (
-            formatAddress(address)
-          ) : (
-            "Onchain User"
-          )}
+          {address ? formatAddress(address) : "Onchain User"}
         </h1>
       </div>
 

@@ -209,27 +209,19 @@ import { ConnectWallet, Wallet } from '@coinbase/onchainkit/wallet';
 import { useAccount } from 'wagmi';
 ```
 
-### Data Provider APIs (Choose One or Combine)
+### Data Provider APIs
 
-#### Option 1: Alchemy - Recommended
+#### Coinbase Developer Platform (CDP) - Primary
 ```typescript
-// Using Alchemy SDK
-import { Alchemy, Network } from 'alchemy-sdk';
+// Using CDP SDK
+import { CdpClient } from '@coinbase/cdp-sdk';
 
-const settings = {
-  apiKey: process.env.ALCHEMY_API_KEY,
-  network: Network.BASE_MAINNET,
-};
-
-const alchemy = new Alchemy(settings);
+const cdp = new CdpClient();
 
 // Methods:
-// - alchemy.core.getAssetTransfers() - Transaction history
-// - alchemy.core.getTokenBalances() - Token balances
-// - alchemy.core.getTokenMetadata() - Token metadata
-// - alchemy.nft.getNftsForOwner() - NFT ownership
-// - alchemy.nft.getTransfersForOwner() - NFT transfers
-// - alchemy.core.lookupAddress() - ENS resolution
+// - cdp.evm.listTokenBalances() - Token balances
+// - REST API for transaction history
+// - Token ownership API for NFTs
 ```
 
 #### Option 2: GoldRush (Covalent)
@@ -1109,10 +1101,9 @@ Provider must support:
 NEXT_PUBLIC_ONCHAINKIT_PROJECT_ID=your_project_id
 NEXT_PUBLIC_CHAIN_ID=8453
 
-# Data Provider (Choose One - server-side only)
-ALCHEMY_API_KEY=your_alchemy_key  # Recommended
-# OR
-GOLDRUSH_API_KEY=your_goldrush_key
+# Data Provider (server-side only)
+CDP_API_KEY_ID=your_cdp_key_id
+CDP_API_KEY_SECRET=your_cdp_key_secret
 
 # Optional
 NEXT_PUBLIC_WALLET_CONNECT_PROJECT_ID=your_wc_project_id

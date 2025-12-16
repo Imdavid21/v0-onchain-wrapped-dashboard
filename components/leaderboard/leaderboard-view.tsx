@@ -3,20 +3,12 @@
 import { useState, useEffect } from "react"
 import { Trophy, Medal, Award, Search, TrendingUp } from "lucide-react"
 import { useRouter } from "next/navigation"
-import { useName } from "@coinbase/onchainkit/identity"
-import { base } from "viem/chains"
 import { getLeaderboard } from "@/lib/utils/leaderboard"
 
 // Helper component to fetch and display basename
 function UserDisplay({ address }: { address: string }) {
-  const { data: basename, isLoading } = useName({
-    address: address as `0x${string}`,
-    chain: base,
-  })
-
-  const displayName = basename || `${address.slice(0, 6)}...${address.slice(-4)}`
-
-  return <span className="font-mono text-sm">{isLoading ? "Loading..." : displayName}</span>
+  const displayName = `${address.slice(0, 6)}...${address.slice(-4)}`
+  return <span className="font-mono text-sm">{displayName}</span>
 }
 
 export function LeaderboardView() {

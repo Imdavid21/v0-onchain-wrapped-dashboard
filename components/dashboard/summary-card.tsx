@@ -2,7 +2,8 @@
 
 import { useEffect, useState, useRef } from "react"
 import type { WrappedData } from "@/types/onchain-wrapped"
-import { ArrowUpRight, ArrowDownRight, Flame, Calendar, Activity, Coins, TrendingUp, BarChart3 } from "lucide-react"
+import { ArrowUpRight, ArrowDownRight, Flame, Calendar, Activity } from "lucide-react"
+import { formatTransactionCount } from "@/lib/utils/format"
 
 interface SummaryCardProps {
   data: WrappedData
@@ -80,6 +81,7 @@ export function SummaryCard({ data }: SummaryCardProps) {
     {
       label: "TOTAL TRANSACTIONS",
       value: data.transactions?.totalTransactions || 0,
+      formatted: formatTransactionCount(data.transactions?.totalTransactions || 0),
       icon: Activity,
       pattern: "bg-crosshatch",
     },
@@ -115,9 +117,6 @@ export function SummaryCard({ data }: SummaryCardProps) {
       pattern: "bg-crosshatch",
     },
   ]
-  // </CHANGE>
 
-  return (
-    null
-  )
+  return null
 }
