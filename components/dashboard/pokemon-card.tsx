@@ -129,7 +129,7 @@ export function PokemonCard({ data, address, isLoading }: PokemonCardProps) {
       icon: DollarSign,
     },
     {
-      label: "WALLETS",
+      label: "INTERACTIONS",
       value: data.social?.uniqueWalletsInteractedWith || 0,
       icon: Users,
     },

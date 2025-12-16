@@ -176,7 +176,7 @@ export async function downloadWrappedCard(address?: string, format: "jpg" | "png
  * Generates a shareable deep link for the wrapped card
  */
 export function generateDeepLink(address: string): string {
-  const baseUrl = typeof window !== "undefined" ? window.location.origin : "https://onchainwrapped.xyz"
+  const baseUrl = "https://basedcard.luno.social"
   return `${baseUrl}?address=${address}`
 }
 
@@ -190,23 +190,40 @@ export async function shareToTwitter(data: WrappedData, address?: string) {
     `Generate yours: ${generateDeepLink(address || data.walletAddress)}`
 
   try {
-    // Generate and download the front card image first
     const cardElement = document.querySelector("[data-pokemon-card]") as HTMLElement
     if (cardElement) {
+      console.log("[v0] Generating and downloading front card image for Twitter share...")
       const imageBlob = await generateWrappedCardImage(cardElement, "jpg")
       const file = new File([imageBlob], `base-wrapped-2025-${address?.slice(0, 8)}-front.jpg`, { type: "image/jpeg" })
 
-      // Check if Web Share API is available with file support
+      // Try Web Share API first (works on mobile)
       if (navigator.share && navigator.canShare?.({ files: [file] })) {
+        console.log("[v0] Using Web Share API with image")
         await navigator.share({
           text: shareText,
           files: [file],
         })
         return
       }
+
+      // For desktop: download the image first, then open Twitter
+      console.log("[v0] Downloading image for manual attachment")
+      const downloadUrl = URL.createObjectURL(imageBlob)
+      const downloadLink = document.createElement("a")
+      downloadLink.href = downloadUrl
+      downloadLink.download = `base-wrapped-2025-${address?.slice(0, 8)}-front.jpg`
+      downloadLink.click()
+      URL.revokeObjectURL(downloadUrl)
+
+      // Wait a moment for download to start, then open Twitter
+      setTimeout(() => {
+        const twitterUrl = `https://twitter.com/intent/tweet?text=${encodeURIComponent(shareText)}`
+        window.open(twitterUrl, "_blank", "width=550,height=420")
+      }, 500)
+      return
     }
   } catch (error) {
-    console.error("[v0] Failed to attach image, falling back to text-only share:", error)
+    console.error("[v0] Failed to generate/download image:", error)
   }
 
   // Fallback to text-only share
@@ -224,23 +241,40 @@ export async function shareToFarcaster(data: WrappedData, address?: string) {
     `basedcard.luno.social`
 
   try {
-    // Generate and download the front card image first
     const cardElement = document.querySelector("[data-pokemon-card]") as HTMLElement
     if (cardElement) {
+      console.log("[v0] Generating and downloading front card image for Farcaster share...")
       const imageBlob = await generateWrappedCardImage(cardElement, "jpg")
       const file = new File([imageBlob], `base-wrapped-2025-${address?.slice(0, 8)}-front.jpg`, { type: "image/jpeg" })
 
-      // Check if Web Share API is available with file support
+      // Try Web Share API first (works on mobile)
       if (navigator.share && navigator.canShare?.({ files: [file] })) {
+        console.log("[v0] Using Web Share API with image")
         await navigator.share({
           text: shareText,
           files: [file],
         })
         return
       }
+
+      // For desktop: download the image first, then open Farcaster
+      console.log("[v0] Downloading image for manual attachment")
+      const downloadUrl = URL.createObjectURL(imageBlob)
+      const downloadLink = document.createElement("a")
+      downloadLink.href = downloadUrl
+      downloadLink.download = `base-wrapped-2025-${address?.slice(0, 8)}-front.jpg`
+      downloadLink.click()
+      URL.revokeObjectURL(downloadUrl)
+
+      // Wait a moment for download to start, then open Farcaster
+      setTimeout(() => {
+        const warpcastUrl = `https://warpcast.com/~/compose?text=${encodeURIComponent(shareText)}`
+        window.open(warpcastUrl, "_blank", "width=550,height=600")
+      }, 500)
+      return
     }
   } catch (error) {
-    console.error("[v0] Failed to attach image, falling back to text-only share:", error)
+    console.error("[v0] Failed to generate/download image:", error)
   }
 
   // Fallback to text-only share
@@ -259,23 +293,40 @@ export async function shareToBaseApp(data: WrappedData, address?: string) {
     `${generateDeepLink(address || data.walletAddress)}`
 
   try {
-    // Generate and download the front card image first
     const cardElement = document.querySelector("[data-pokemon-card]") as HTMLElement
     if (cardElement) {
+      console.log("[v0] Generating and downloading front card image for Base App share...")
       const imageBlob = await generateWrappedCardImage(cardElement, "jpg")
       const file = new File([imageBlob], `base-wrapped-2025-${address?.slice(0, 8)}-front.jpg`, { type: "image/jpeg" })
 
-      // Check if Web Share API is available with file support
+      // Try Web Share API first (works on mobile)
       if (navigator.share && navigator.canShare?.({ files: [file] })) {
+        console.log("[v0] Using Web Share API with image")
         await navigator.share({
           text: shareText,
           files: [file],
         })
         return
       }
+
+      // For desktop: download the image first, then open Base App
+      console.log("[v0] Downloading image for manual attachment")
+      const downloadUrl = URL.createObjectURL(imageBlob)
+      const downloadLink = document.createElement("a")
+      downloadLink.href = downloadUrl
+      downloadLink.download = `base-wrapped-2025-${address?.slice(0, 8)}-front.jpg`
+      downloadLink.click()
+      URL.revokeObjectURL(downloadUrl)
+
+      // Wait a moment for download to start, then open Base App
+      setTimeout(() => {
+        const baseAppUrl = `https://base.org/share?text=${encodeURIComponent(shareText)}`
+        window.open(baseAppUrl, "_blank")
+      }, 500)
+      return
     }
   } catch (error) {
-    console.error("[v0] Failed to attach image, falling back to text-only share:", error)
+    console.error("[v0] Failed to generate/download image:", error)
   }
 
   // Fallback to text-only share
