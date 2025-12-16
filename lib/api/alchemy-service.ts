@@ -16,12 +16,12 @@ export class AlchemyDataService implements IBlockchainDataService {
   constructor() {
     const apiKey = process.env.ALCHEMY_API_KEY
 
-    if (!apiKey || apiKey.length < 30) {
+    if (!apiKey || apiKey === "demo" || apiKey.length < 30) {
       console.warn("[Alchemy] Invalid API key detected (length:", apiKey?.length, "), API calls will fail")
       this.hasApiKey = false
       // Don't initialize Alchemy client at all if no valid key
       this.alchemy = new Alchemy({
-        apiKey: apiKey || "",
+        apiKey: "demo",
         network: Network.BASE_MAINNET,
       })
     } else {
@@ -236,7 +236,7 @@ export class AlchemyDataService implements IBlockchainDataService {
       } while (pageKey)
 
       // Get unique contract addresses
-      const uniqueContracts = Array.from(new Set(allTransfers.map((tx) => tx.rawContract?.address).filter(Boolean)))
+      const uniqueContracts = Array.from(new Set(allTransfers.map(tx => tx.rawContract?.address).filter(Boolean)))
 
       // Fetch metadata for all unique tokens
       const tokenMetadataMap = new Map<string, { symbol: string; name: string }>()
@@ -246,16 +246,16 @@ export class AlchemyDataService implements IBlockchainDataService {
             const metadata = await this.alchemy.core.getTokenMetadata(contractAddress!)
             tokenMetadataMap.set(contractAddress!, {
               symbol: metadata.symbol || "UNKNOWN",
-              name: metadata.name || "Unknown Token",
+              name: metadata.name || "Unknown Token"
             })
           } catch (error) {
             // Fallback for failed metadata fetches
             tokenMetadataMap.set(contractAddress!, {
               symbol: "TOKEN",
-              name: "Token",
+              name: "Token"
             })
           }
-        }),
+        })
       )
 
       // Transform to TokenTransfer format with metadata
@@ -276,9 +276,7 @@ export class AlchemyDataService implements IBlockchainDataService {
         } as TokenTransfer & { symbol: string; name: string }
       })
 
-      console.log(
-        `[Alchemy] Fetched ${tokenTransfers.length} token transfers for ${uniqueContracts.length} unique tokens`,
-      )
+      console.log(`[Alchemy] Fetched ${tokenTransfers.length} token transfers for ${uniqueContracts.length} unique tokens`)
       return tokenTransfers
     } catch (error) {
       console.error("[Alchemy] Error fetching token transfers:", error)

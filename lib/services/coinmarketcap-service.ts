@@ -3,7 +3,7 @@
  * Fetches live ETH prices with 6-hour caching
  */
 
-const COINMARKETCAP_API_KEY = process.env.COINMARKETCAP_API_KEY || ""
+const COINMARKETCAP_API_KEY = "c1d1c69d-41e0-4b22-a12e-9eafafbea54a"
 const CACHE_DURATION_MS = 6 * 60 * 60 * 1000 // 6 hours
 const FALLBACK_ETH_PRICE = 2500
 
@@ -20,11 +20,6 @@ export class CoinMarketCapService {
    */
   static async getETHPrice(): Promise<number> {
     console.log("[v0] [CoinMarketCap] Fetching ETH price...")
-
-    if (!COINMARKETCAP_API_KEY) {
-      console.warn("[v0] [CoinMarketCap] API key not configured, using fallback price")
-      return FALLBACK_ETH_PRICE
-    }
 
     // Check cache
     if (ethPriceCache) {

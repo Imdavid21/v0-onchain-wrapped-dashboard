@@ -67,7 +67,7 @@ export function WalletConnect({ children, onManualAddress }: WalletConnectProps)
   if (!isConnected && !hasSubmittedManualAddress) {
     return (
       <div className="min-h-screen flex items-center justify-center p-4 sm:p-6 lg:p-8 relative overflow-hidden">
-        <div className="hidden sm:block absolute top-4 left-4 sm:top-8 sm:left-8 z-50">
+        <div className="absolute top-4 left-4 sm:top-8 sm:left-8 z-50 hidden sm:block">
           <Link href="/leaderboard">
             <Button
               variant="outline"

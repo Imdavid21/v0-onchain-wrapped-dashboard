@@ -23,14 +23,11 @@ export class MoralisService implements IBlockchainDataService {
 
     const moralisApiKey = process.env.MORALIS_API_KEY
     if (!moralisApiKey) {
-      const errorMsg =
-        "MORALIS_API_KEY environment variable is not configured. Please add it in your deployment settings."
-      console.error("[v0] [Moralis]", errorMsg)
-      throw new Error(errorMsg)
+      throw new Error("MORALIS_API_KEY must be configured")
     }
 
     this.apiKey = moralisApiKey
-    console.log("[v0] [Moralis] Service initialized successfully")
+    console.log("[v0] [Moralis] Service initialized")
   }
 
   private async fetchMoralis(endpoint: string, params?: Record<string, string>): Promise<any> {
