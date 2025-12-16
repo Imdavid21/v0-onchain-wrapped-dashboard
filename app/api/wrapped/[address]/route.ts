@@ -44,11 +44,11 @@ async function getSupabaseClient() {
   }
 }
 
-export async function GET(request: NextRequest, { params }: { params: { address: string } }) {
+export async function GET(request: NextRequest, { params }: { params: Promise<{ address: string }> }) {
   try {
     console.log("[v0] [API] ========== API REQUEST START ==========")
 
-    const { address } = params
+    const { address } = await params
     const { searchParams } = new URL(request.url)
     const forceRefresh = searchParams.get("refresh") === "true"
 
