@@ -3,8 +3,8 @@
 import { useState } from "react"
 import type { WrappedData } from "@/types/onchain-wrapped"
 import { Button } from "@/components/ui/button"
-import { Share2, Download, Check } from "lucide-react"
-import { downloadWrappedCard, shareToTwitter, shareToFarcaster, shareToBaseApp, copyDeepLink } from "@/lib/utils/share"
+import { Share2, Check, Download } from "lucide-react"
+import { shareToTwitter, shareToFarcaster, shareToBaseApp, copyDeepLink, downloadWrappedCard } from "@/lib/utils/share"
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from "@/components/ui/dropdown-menu"
 
 interface FooterCardProps {
@@ -14,20 +14,9 @@ interface FooterCardProps {
 
 export function FooterCard({ data, address }: FooterCardProps) {
   const [copied, setCopied] = useState(false)
-  const [isDownloading, setIsDownloading] = useState(false)
   const [isSharing, setIsSharing] = useState(false)
-
-  const handleDownload = async (format: "jpg" | "png") => {
-    setIsDownloading(true)
-    try {
-      await downloadWrappedCard(address, format)
-    } catch (error) {
-      console.error("[v0] Download failed:", error)
-      alert("Failed to download card. Please try again.")
-    } finally {
-      setIsDownloading(false)
-    }
-  }
+  const [isDownloading, setIsDownloading] = useState(false)
+  const [downloadError, setDownloadError] = useState<string | null>(null)
 
   const handleShareToTwitter = async () => {
     setIsSharing(true)
@@ -72,10 +61,27 @@ export function FooterCard({ data, address }: FooterCardProps) {
     }
   }
 
+  const handleSaveImage = async () => {
+    setIsDownloading(true)
+    setDownloadError(null)
+    try {
+      console.log("[v0] Save image button clicked")
+      await downloadWrappedCard(address, "jpg")
+      console.log("[v0] Download completed successfully")
+    } catch (error) {
+      console.error("[v0] Save image error:", error)
+      const errorMessage = error instanceof Error ? error.message : "Failed to save image. Please try again."
+      setDownloadError(errorMessage)
+
+      setTimeout(() => setDownloadError(null), 5000)
+    } finally {
+      setIsDownloading(false)
+    }
+  }
+
   return (
     <div className="blueprint-card p-8 animate-blueprint-fade relative" style={{ animationDelay: "700ms" }}>
       <div className="text-center space-y-6">
-        {/* Title with technical dividers */}
         <div className="flex items-center gap-4 justify-center">
           <div className="h-px w-16 bg-foreground" />
           <h2 className="text-2xl font-black uppercase tracking-wider">SHARE RESULTS</h2>
@@ -84,13 +90,27 @@ export function FooterCard({ data, address }: FooterCardProps) {
 
         <p className="text-sm font-mono uppercase tracking-wider opacity-60">BROADCAST YOUR ONCHAIN ACTIVITY</p>
 
-        {/* Action buttons with technical styling */}
+        {downloadError && (
+          <div className="p-3 border-2 border-red-500 bg-red-50 rounded text-sm text-red-700 font-mono">
+            {downloadError}
+          </div>
+        )}
+
         <div className="flex flex-wrap justify-center gap-4">
+          <Button
+            onClick={handleSaveImage}
+            disabled={isDownloading || !address}
+            className="gap-2 border-2 border-foreground bg-foreground text-background hover:bg-background hover:text-foreground uppercase font-bold tracking-wider transition-all duration-300 px-6 py-6 disabled:opacity-50 disabled:cursor-not-allowed"
+          >
+            <Download className="w-5 h-5" strokeWidth={2.5} />
+            {isDownloading ? "SAVING..." : "SAVE IMAGE"}
+          </Button>
+
           <DropdownMenu>
             <DropdownMenuTrigger asChild>
               <Button
                 disabled={isSharing}
-                className="gap-2 border-2 border-foreground bg-foreground text-background hover:bg-background hover:text-foreground uppercase font-bold tracking-wider transition-all duration-300 px-6 py-6"
+                className="gap-2 border-2 border-foreground bg-foreground text-background hover:bg-background hover:text-foreground uppercase font-bold tracking-wider transition-all duration-300 px-6 py-6 disabled:opacity-50 disabled:cursor-not-allowed"
               >
                 <Share2 className="w-5 h-5" strokeWidth={2.5} />
                 {isSharing ? "SHARING..." : "SHARE"}
@@ -113,7 +133,7 @@ export function FooterCard({ data, address }: FooterCardProps) {
             variant="outline"
             onClick={handleCopyLink}
             disabled={!address}
-            className="gap-2 border-2 border-foreground bg-transparent hover:bg-crosshatch uppercase font-bold tracking-wider transition-all duration-300 px-6 py-6"
+            className="gap-2 border-2 border-foreground bg-transparent hover:bg-crosshatch uppercase font-bold tracking-wider transition-all duration-300 px-6 py-6 disabled:opacity-50 disabled:cursor-not-allowed"
           >
             {copied ? (
               <Check className="w-5 h-5" strokeWidth={2.5} />
@@ -122,40 +142,9 @@ export function FooterCard({ data, address }: FooterCardProps) {
             )}
             {copied ? "COPIED" : "COPY LINK"}
           </Button>
-
-          <DropdownMenu>
-            <DropdownMenuTrigger asChild>
-              <Button
-                variant="outline"
-                disabled={isDownloading}
-                className="gap-2 border-2 border-foreground bg-transparent hover:bg-crosshatch uppercase font-bold tracking-wider transition-all duration-300 px-6 py-6 disabled:opacity-50 disabled:cursor-not-allowed"
-              >
-                {isDownloading ? (
-                  <>
-                    <div className="w-5 h-5 border-2 border-foreground/30 border-t-foreground rounded-full animate-spin" />
-                    GENERATING...
-                  </>
-                ) : (
-                  <>
-                    <Download className="w-5 h-5" strokeWidth={2.5} />
-                    DOWNLOAD
-                  </>
-                )}
-              </Button>
-            </DropdownMenuTrigger>
-            <DropdownMenuContent align="center" className="w-48">
-              <DropdownMenuItem onClick={() => handleDownload("jpg")} disabled={isDownloading}>
-                <span className="font-bold">Download as JPG</span>
-              </DropdownMenuItem>
-              <DropdownMenuItem onClick={() => handleDownload("png")} disabled={isDownloading}>
-                <span className="font-bold">Download as PNG</span>
-              </DropdownMenuItem>
-            </DropdownMenuContent>
-          </DropdownMenu>
         </div>
       </div>
 
-      {/* Technical footer annotation */}
       <div className="mt-8 pt-6 border-t-2 border-dashed border-foreground/30 text-center">
         <p className="text-xs font-mono uppercase tracking-widest opacity-40">
           BUILT ON BASE • POWERED BY GOLDRUSH API • GENERATED {new Date().getFullYear()}

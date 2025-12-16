@@ -37,7 +37,7 @@ export function WrappedDashboard({ manualAddress }: WrappedDashboardProps) {
       basename,
     })
 
-    if (wrappedData && address && wrappedData.summary?.chainScore !== undefined) {
+    if (wrappedData && address && wrappedData?.summary?.chainScore !== undefined) {
       const getSkillLevel = (score: number) => {
         if (score >= 91) return "LEGENDARY"
         if (score >= 71) return "ELITE"
@@ -68,31 +68,61 @@ export function WrappedDashboard({ manualAddress }: WrappedDashboardProps) {
   if (isLoading) {
     return (
       <div className="min-h-screen flex items-center justify-center p-4">
-        <div className="text-center space-y-6 animate-blueprint-fade">
-          <div className="relative w-32 h-32 mx-auto">
-            {/* Animated transaction nodes */}
-            <div className="absolute inset-0">
-              {[...Array(8)].map((_, i) => (
-                <div
-                  key={i}
-                  className="absolute w-3 h-3 bg-foreground rounded-full animate-pulse"
-                  style={{
-                    top: `${50 + 40 * Math.sin((i * Math.PI) / 4)}%`,
-                    left: `${50 + 40 * Math.cos((i * Math.PI) / 4)}%`,
-                    animationDelay: `${i * 0.1}s`,
-                    opacity: 0.4,
-                  }}
+        <div className="text-center space-y-8 animate-blueprint-fade">
+          {/* Hexagonal loading animation */}
+          <div className="relative w-40 h-40 mx-auto">
+            {/* Outer rotating hexagon */}
+            <div className="absolute inset-0 animate-spin" style={{ animationDuration: "3s" }}>
+              <svg viewBox="0 0 100 100" className="w-full h-full">
+                <polygon
+                  points="50,5 95,27.5 95,72.5 50,95 5,72.5 5,27.5"
+                  fill="none"
+                  stroke="currentColor"
+                  strokeWidth="2"
+                  className="opacity-30"
                 />
-              ))}
+              </svg>
             </div>
-            {/* Scanning line effect */}
-            <div className="absolute inset-0 overflow-hidden">
-              <div className="absolute w-full h-0.5 bg-foreground/40 animate-scan" />
+
+            {/* Middle rotating hexagon */}
+            <div
+              className="absolute inset-4 animate-spin"
+              style={{ animationDuration: "2s", animationDirection: "reverse" }}
+            >
+              <svg viewBox="0 0 100 100" className="w-full h-full">
+                <polygon
+                  points="50,5 95,27.5 95,72.5 50,95 5,72.5 5,27.5"
+                  fill="none"
+                  stroke="currentColor"
+                  strokeWidth="2"
+                  className="opacity-50"
+                />
+              </svg>
+            </div>
+
+            {/* Inner pulsing hexagon */}
+            <div className="absolute inset-8 animate-pulse">
+              <svg viewBox="0 0 100 100" className="w-full h-full">
+                <polygon points="50,5 95,27.5 95,72.5 50,95 5,72.5 5,27.5" fill="currentColor" className="opacity-20" />
+              </svg>
+            </div>
+
+            {/* Center dot */}
+            <div className="absolute inset-0 flex items-center justify-center">
+              <div className="w-3 h-3 bg-foreground rounded-full animate-pulse" />
             </div>
           </div>
-          <div className="space-y-2">
-            <p className="text-2xl font-bold uppercase tracking-wider">Analyzing</p>
-            <p className="text-sm font-mono uppercase tracking-wider opacity-60">Reading blockchain data...</p>
+
+          <div className="space-y-3">
+            <p className="text-3xl font-black uppercase tracking-wider">Building Your Card</p>
+            <p className="text-sm font-mono uppercase tracking-wider opacity-60">
+              Scanning onchain activity across Base
+            </p>
+            <div className="flex items-center justify-center gap-1 pt-2">
+              <div className="w-2 h-2 bg-foreground rounded-full animate-bounce" style={{ animationDelay: "0s" }} />
+              <div className="w-2 h-2 bg-foreground rounded-full animate-bounce" style={{ animationDelay: "0.2s" }} />
+              <div className="w-2 h-2 bg-foreground rounded-full animate-bounce" style={{ animationDelay: "0.4s" }} />
+            </div>
           </div>
         </div>
       </div>
