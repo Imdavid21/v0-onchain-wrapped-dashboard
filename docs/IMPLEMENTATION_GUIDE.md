@@ -98,7 +98,7 @@ npm run build
 **Issue: "CDP_API_KEY_ID not configured"**
 - Solution: Add CDP_API_KEY_ID (Client API Key) to environment variables in the Vars section of the in-chat sidebar
 - Get it from: https://portal.cdp.coinbase.com/products/onchain-data
-- IMPORTANT: Do NOT use NEXT_PUBLIC prefix - this should be server-side only
+- IMPORTANT: This should be server-side only (no NEXT_PUBLIC prefix)
 
 **Issue: API rate limits**
 - Solution: Implement caching layer (see spec section 6)
