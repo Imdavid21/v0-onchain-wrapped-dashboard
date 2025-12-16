@@ -797,19 +797,16 @@ export async function downloadCardAsJPG(address?: string, side: "front" | "back"
                 }
               }
 
+              // Score text alignment
               if (text === "Score") {
-                // The parent should be the flex container with the score content
+                // The parent should be the flex container with absolute positioning
                 if (p.parentElement) {
-                  // Apply 5% negative margin to shift content up
-                  const circleHeight = 192 // w-48 = 192px
-                  const shiftAmount = Math.round(circleHeight * 0.05) // 5% of circle height
-                  p.parentElement.style.marginTop = `-${shiftAmount}px`
-                  p.parentElement.style.position = "relative"
+                  p.parentElement.style.position = "absolute"
+                  p.parentElement.style.inset = "0"
                   p.parentElement.style.display = "flex"
                   p.parentElement.style.flexDirection = "column"
                   p.parentElement.style.alignItems = "center"
                   p.parentElement.style.justifyContent = "center"
-                  p.parentElement.style.gap = "8px"
 
                   // Style the score number
                   const scoreNumber = p.previousElementSibling as HTMLElement
@@ -819,7 +816,7 @@ export async function downloadCardAsJPG(address?: string, side: "front" | "back"
                   }
 
                   // Style the "Score" text
-                  p.style.marginTop = "0"
+                  p.style.marginTop = "8px"
                   p.style.lineHeight = "1"
                 }
               }

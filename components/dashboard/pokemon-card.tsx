@@ -180,7 +180,7 @@ export function PokemonCard({ data, address, isLoading }: PokemonCardProps) {
                   background: `radial-gradient(circle, var(--foreground) 0%, transparent 70%)`,
                 }}
               />
-              <div className="flex flex-col items-center justify-center gap-2 relative z-10 -mt-[5%]">
+              <div className="flex flex-col items-center justify-center gap-2 relative z-10">
                 <div className={`text-6xl font-black leading-none ${getScoreColor(chainScore)}`}>{animatedScore}</div>
                 <p className="text-sm font-bold uppercase tracking-wider opacity-60 leading-none">Score</p>
               </div>
