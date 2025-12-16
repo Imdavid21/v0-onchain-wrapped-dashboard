@@ -169,17 +169,20 @@ export function PokemonCard({ data, address, isLoading }: PokemonCardProps) {
 
       <div className="flex-1 flex items-center justify-center py-8">
         <div className="text-center space-y-6">
-          <div className="relative mx-auto">
-            <div className="w-48 h-48 border-8 border-foreground rounded-full flex items-center justify-center bg-crosshatch-light relative overflow-hidden">
+          <div className="relative mx-auto" data-score-circle-wrapper>
+            <div
+              className="w-48 h-48 border-8 border-foreground rounded-full relative overflow-hidden bg-crosshatch-light flex items-center justify-center"
+              data-score-circle
+            >
               <div
-                className="absolute inset-0 opacity-10"
+                className="absolute inset-0 opacity-10 pointer-events-none"
                 style={{
                   background: `radial-gradient(circle, var(--foreground) 0%, transparent 70%)`,
                 }}
               />
-              <div className="relative z-10 flex flex-col items-center justify-center">
+              <div className="flex flex-col items-center justify-center gap-2 relative z-10 -mt-[5%]">
                 <div className={`text-6xl font-black leading-none ${getScoreColor(chainScore)}`}>{animatedScore}</div>
-                <p className="text-sm font-bold uppercase tracking-wider opacity-60 mt-2">Score</p>
+                <p className="text-sm font-bold uppercase tracking-wider opacity-60 leading-none">Score</p>
               </div>
             </div>
             <div className="absolute -top-2 -right-2 w-16 h-16 bg-foreground border-4 border-background rounded-full flex items-center justify-center shadow-lg">
@@ -195,9 +198,9 @@ export function PokemonCard({ data, address, isLoading }: PokemonCardProps) {
             <p className="text-xs font-mono uppercase tracking-widest opacity-60">Skill Level</p>
             <p className="text-xl font-black uppercase tracking-wide">{skillLevel}</p>
           </div>
-          <div className="h-2 border-2 border-foreground rounded overflow-hidden">
+          <div className="h-2 border-2 border-foreground rounded overflow-hidden bg-background">
             <div
-              className="h-full bg-crosshatch-dense transition-all duration-1500 ease-out"
+              className="h-full bg-foreground transition-all duration-1500 ease-out"
               style={{ width: `${animatedScore}%` }}
             />
           </div>

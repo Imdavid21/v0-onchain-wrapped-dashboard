@@ -719,21 +719,16 @@ export async function downloadCardAsJPG(address?: string, side: "front" | "back"
 
     const captureCardSide = async (sideType: "front" | "back"): Promise<HTMLCanvasElement> => {
       // Create a specific capture of the side
-      // We perform the capture on the ORIGINAL element but manipulate the CLONE inside html2canvas
       const sideElement = container.querySelector(`[data-card-side="${sideType}"]`) as HTMLElement
       if (!sideElement) {
         throw new Error(`${sideType} side not found`)
       }
 
-      // We need to wrap the target in a temporary container that allows for shadow capture
-      // But html2canvas captures the 'element' provided.
-      // Strategy: Clone the element manually first, wrap it, and then pass the wrapper to html2canvas.
-
       const wrapperWidth = correctedWidth + shadowPadding * 2
       const wrapperHeight = correctedHeight + shadowPadding * 2
 
       const wrapper = document.createElement("div")
-      wrapper.style.position = "absolute" // fixed usually works but sometimes issues with scroll, absolute is safer if we append to body top
+      wrapper.style.position = "absolute"
       wrapper.style.left = "-9999px"
       wrapper.style.top = "0"
       wrapper.style.width = `${wrapperWidth}px`
@@ -757,10 +752,26 @@ export async function downloadCardAsJPG(address?: string, side: "front" | "back"
       clone.style.backfaceVisibility = "visible"
       clone.style.visibility = "visible"
       clone.style.opacity = "1"
-      clone.style.boxShadow = "none" // Let the shadow class on the element handle it? No, if we clone, the class `shadow-2xl` is there.
 
       wrapper.appendChild(clone)
       document.body.appendChild(wrapper)
+
+      const scoreCircle = clone.querySelector("[data-score-circle]") as HTMLElement
+      if (scoreCircle) {
+        const circleRect = scoreCircle.getBoundingClientRect()
+        console.log("[v0] Score circle dimensions:", {
+          width: circleRect.width,
+          height: circleRect.height,
+          display: window.getComputedStyle(scoreCircle).display,
+          justifyContent: window.getComputedStyle(scoreCircle).justifyContent,
+          alignItems: window.getComputedStyle(scoreCircle).alignItems,
+        })
+
+        // Force flex centering on score circle
+        scoreCircle.style.display = "flex"
+        scoreCircle.style.alignItems = "center"
+        scoreCircle.style.justifyContent = "center"
+      }
 
       // Wait a tick for DOM to settle
       await new Promise((r) => setTimeout(r, 50))
@@ -773,169 +784,179 @@ export async function downloadCardAsJPG(address?: string, side: "front" | "back"
           height: wrapperHeight,
           logging: false,
           useCORS: true,
-          allowTaint: true, // Allow taint might help with some images if CORS is tricky, though usually false is safer
+          allowTaint: true,
           onclone: (clonedDoc, clonedElement) => {
             const paragraphs = Array.from(clonedElement.querySelectorAll("p"))
             paragraphs.forEach((p) => {
               const text = p.textContent?.trim() || ""
               // Remove subtexts that appear under main values
               if (text.includes("txs") || text === "unique" || text.toLowerCase().includes("transfer")) {
-                // Check if this is a subtext (smaller, lighter color)
                 const styles = window.getComputedStyle(p)
                 if (styles.fontSize && Number.parseFloat(styles.fontSize) < 14) {
                   p.style.display = "none"
                 }
               }
 
-              // FIX 4: Score Overlay - Increase margin for "Score" label
-              if (p.textContent?.trim() === "Score") {
-                p.style.marginTop = "1rem" // Increase spacing from the number
-                p.style.position = "relative"
-                p.style.zIndex = "10"
+              if (text === "Score") {
+                // The parent should be the flex container with the score content
+                if (p.parentElement) {
+                  // Apply 5% negative margin to shift content up
+                  const circleHeight = 192 // w-48 = 192px
+                  const shiftAmount = Math.round(circleHeight * 0.05) // 5% of circle height
+                  p.parentElement.style.marginTop = `-${shiftAmount}px`
+                  p.parentElement.style.position = "relative"
+                  p.parentElement.style.display = "flex"
+                  p.parentElement.style.flexDirection = "column"
+                  p.parentElement.style.alignItems = "center"
+                  p.parentElement.style.justifyContent = "center"
+                  p.parentElement.style.gap = "8px"
+
+                  // Style the score number
+                  const scoreNumber = p.previousElementSibling as HTMLElement
+                  if (scoreNumber) {
+                    scoreNumber.style.lineHeight = "1"
+                    scoreNumber.style.marginBottom = "0"
+                  }
+
+                  // Style the "Score" text
+                  p.style.marginTop = "0"
+                  p.style.lineHeight = "1"
+                }
               }
             })
 
-            // FIX 2: Force SVG Dimensions (Base Logo)
+            // Remove footer text
+            const footerTexts = clonedElement.querySelectorAll("div")
+            footerTexts.forEach((el) => {
+              if (el.textContent?.trim().toLowerCase() === "onchain wrapped") {
+                el.style.display = "none"
+              }
+            })
+
+            // Base Logo visibility and styling
             const svgs = clonedElement.querySelectorAll("svg")
             svgs.forEach((svg) => {
-              // The Base logo usually has path data
-              // We can identify it by structure or just ensure ALL SVGs have dimensions
-              // The logo in code has class "mx-auto" usually.
               if (svg.getAttribute("viewBox") === "0 0 1280 323.84") {
-                svg.style.width = "80px" // Explicit width for consistent render
-                svg.style.height = "auto"
+                svg.style.width = "100px"
+                svg.style.height = "25px"
                 svg.style.display = "block"
                 svg.style.visibility = "visible"
+                svg.style.opacity = "1"
+                svg.style.margin = "0 auto"
+
+                const paths = svg.querySelectorAll("path")
+                paths.forEach((path) => {
+                  const isDot = path.classList.contains("cls-1") || path.getAttribute("class")?.includes("cls-1")
+                  if (isDot) {
+                    path.style.fill = "#0052FF"
+                    path.setAttribute("fill", "#0052FF")
+                  } else {
+                    path.style.fill = "#0047bb"
+                    path.setAttribute("fill", "#0047bb")
+                  }
+                })
               }
             })
 
-            // FIX 3: Fix Cut-off Text (Overflow)
-            // Target divs with overflow-hidden that contain text
+            // Fix text overflow
             const overflowingDivs = clonedElement.querySelectorAll(".overflow-hidden")
             overflowingDivs.forEach((div) => {
-              // If it looks like a text container (has span or p children)
               if (div.querySelector("span, p")) {
                 ;(div as HTMLElement).style.overflow = "visible"
               }
             })
-            // Explicitly target the values container
             const valueContainers = clonedElement.querySelectorAll(".break-words")
             valueContainers.forEach((el) => {
               const parent = el.parentElement
               if (parent) {
                 parent.style.overflow = "visible"
-                parent.style.height = "auto" // Allow expansion
+                parent.style.height = "auto"
                 parent.style.maxHeight = "none"
               }
             })
 
-            // FIX 5: Progress Bar
-            // Find the progress bar container using its class pattern or structure
-            const progressBars = clonedElement.querySelectorAll(".bg-crosshatch-dense")
+            // Progress bar styling
+            const progressBars = clonedElement.querySelectorAll(".bg-foreground")
             progressBars.forEach((bar) => {
               const el = bar as HTMLElement
-              // Force a calculated width if it was 0?
-              // The style attribute should be cloned.
-              // We ensure it has a background color fallback in case the crosshatch pattern fails
-              el.style.backgroundColor = "currentColor"
-              el.style.opacity = "0.8" // reduced opacity if solid color
-              // Force min-height to ensure visibility
-              el.style.minHeight = "100%"
-            })
-
-            // General Text rendering safety
-            const textElements = clonedElement.querySelectorAll("h1, h2, p, span, div")
-            textElements.forEach((el) => {
-              ;(el as HTMLElement).style.textRendering = "geometricPrecision"
+              const parent = el.parentElement
+              // Only style if it's inside a skill level bar container
+              if (parent && parent.classList.contains("border-foreground")) {
+                el.style.backgroundColor = "#0047bb"
+                el.style.backgroundImage = "none"
+              }
             })
           },
         })
+
+        console.log(`[v0] ${sideType} side captured successfully`)
+
         return canvas
+      } catch (error) {
+        console.error(`[v0] Error capturing ${sideType} side:`, error)
+        throw error
       } finally {
         document.body.removeChild(wrapper)
       }
     }
 
-    const downloadBlob = (canvas: HTMLCanvasElement, filename: string) => {
-      canvas.toBlob(
-        (blob) => {
-          if (!blob) throw new Error("Failed to create image blob")
-          const url = URL.createObjectURL(blob)
-          const a = document.createElement("a")
-          a.href = url
-          a.download = filename
-          document.body.appendChild(a)
-          a.click()
-          document.body.removeChild(a)
-          URL.revokeObjectURL(url)
-        },
-        "image/jpeg",
-        0.95,
-      )
-    }
-
-    // Capture Front and Back
-    // High Res Calculation
-    const scale = 3
-    const marginXScaled = marginX * scale
-    const marginYScaled = marginY * scale
-    const gapScaled = Math.round(correctedWidth * 0.1) * scale
-    const correctedWidthScaled = correctedWidth * scale
-    const correctedHeightScaled = correctedHeight * scale
-    const shadowPaddingScaled = shadowPadding * scale
+    let finalBlob: Blob | undefined
 
     if (side === "both") {
-      const totalWidth = marginXScaled * 2 + correctedWidthScaled * 2 + gapScaled
-      const totalHeight = marginYScaled * 2 + correctedHeightScaled
+      const [frontCanvas, backCanvas] = await Promise.all([captureCardSide("front"), captureCardSide("back")])
 
-      const canvas = document.createElement("canvas")
-      canvas.width = totalWidth
-      canvas.height = totalHeight
-      const ctx = canvas.getContext("2d")
-      if (!ctx) throw new Error("Failed to create canvas context")
+      const combinedCanvas = document.createElement("canvas")
+      combinedCanvas.width = correctedWidth * 2 + shadowPadding * 4
+      combinedCanvas.height = correctedHeight
 
-      ctx.fillStyle = bodyBg
-      ctx.fillRect(0, 0, canvas.width, canvas.height)
+      const combinedCtx = combinedCanvas.getContext("2d")
+      if (!combinedCtx) throw new Error("Could not get combined canvas context")
 
-      // Front
-      const frontCanvas = await captureCardSide("front")
-      // Draw it at: Margin - Padding
-      const x1 = marginXScaled - shadowPaddingScaled
-      const y = marginYScaled - shadowPaddingScaled
-      ctx.drawImage(frontCanvas, x1, y)
+      combinedCtx.drawImage(frontCanvas, shadowPadding, shadowPadding)
+      combinedCtx.drawImage(backCanvas, correctedWidth + shadowPadding * 2, shadowPadding)
 
-      // Back
-      const backCanvas = await captureCardSide("back")
-      // x2 = Margin + Card + Gap - Padding
-      const x2 = marginXScaled + correctedWidthScaled + gapScaled - shadowPaddingScaled
-      ctx.drawImage(backCanvas, x2, y)
-
-      downloadBlob(canvas, `base-wrapped-2025-${address?.slice(0, 8) || "card"}-both.jpg`)
+      finalBlob = await new Promise((resolve) => {
+        combinedCanvas.toBlob(
+          (blob) => {
+            if (blob) resolve(blob)
+          },
+          "image/jpeg",
+          0.95,
+        )
+      })
     } else {
-      const totalWidth = marginXScaled * 2 + correctedWidthScaled
-      const totalHeight = marginYScaled * 2 + correctedHeightScaled
-
-      const canvas = document.createElement("canvas")
-      canvas.width = totalWidth
-      canvas.height = totalHeight
-      const ctx = canvas.getContext("2d")
-      if (!ctx) throw new Error("Failed to create canvas context")
-
-      ctx.fillStyle = bodyBg
-      ctx.fillRect(0, 0, canvas.width, canvas.height)
-
-      const sideCanvas = await captureCardSide(side)
-      const x = marginXScaled - shadowPaddingScaled
-      const y = marginYScaled - shadowPaddingScaled
-      ctx.drawImage(sideCanvas, x, y)
-
-      downloadBlob(canvas, `base-wrapped-2025-${address?.slice(0, 8) || "card"}-${side}.jpg`)
+      const canvas = await captureCardSide(side)
+      finalBlob = await new Promise((resolve) => {
+        canvas.toBlob(
+          (blob) => {
+            if (blob) resolve(blob)
+          },
+          "image/jpeg",
+          0.95,
+        )
+      })
     }
 
-    console.log("[v0] Download completed successfully")
+    if (!finalBlob) {
+      throw new Error("Failed to generate final image blob")
+    }
+
+    const url = URL.createObjectURL(finalBlob)
+    const a = document.createElement("a")
+    a.href = url
+    a.download = `base-wrapped-2025-${address?.slice(0, 8) || side}.jpg`
+    document.body.appendChild(a)
+    a.click()
+    document.body.removeChild(a)
+    URL.revokeObjectURL(url)
+
+    console.log(`[v0] Download initiated successfully for ${side} side`)
     return true
   } catch (error) {
-    console.error("[v0] Download failed:", error)
-    throw error
+    console.error(`[v0] Download failed for ${side} side:`, error)
+    if (error instanceof Error) {
+      throw new Error(`Failed to save image: ${error.message}`)
+    }
+    throw new Error("Failed to save image. Please try again or contact support.")
   }
 }
