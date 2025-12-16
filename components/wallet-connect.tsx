@@ -149,7 +149,7 @@ export function WalletConnect({ children, onManualAddress }: WalletConnectProps)
                     className="h-px bg-foreground w-8 sm:w-12 origin-left animate-pulse"
                     style={{ animationDuration: "2s" }}
                   />
-                  <p className="text-xs sm:text-sm text-foreground/60 font-mono uppercase tracking-[0.2em]">
+                  <p className="text-xs sm:text-sm text-foreground/80 font-mono uppercase tracking-[0.2em] font-semibold">
                     YOUR YEAR ON BASE
                   </p>
                   <div
@@ -228,13 +228,14 @@ export function WalletConnect({ children, onManualAddress }: WalletConnectProps)
                         Resolving Base Name...
                       </>
                     ) : (
-                      "Generate Onchain Wrapped"
+                      // Changed button text from "Generate Onchain Wrapped" to "Generate Base Wrapped"
+                      "Generate Base Wrapped"
                     )}
                   </span>
                   <div className="absolute inset-0 bg-background/10 translate-y-full group-hover:translate-y-0 transition-transform duration-300" />
                 </Button>
 
-                <p className="text-center text-xs text-foreground/40 font-mono uppercase tracking-wider">
+                <p className="text-center text-xs text-foreground/70 font-mono uppercase tracking-wider font-semibold">
                   Enter wallet address or Base Name
                 </p>
               </div>
@@ -250,7 +251,7 @@ export function WalletConnect({ children, onManualAddress }: WalletConnectProps)
                   href="https://x.com/ninja_writer21"
                   target="_blank"
                   rel="noopener noreferrer"
-                  className="text-xs text-foreground/40 hover:text-foreground/60 font-mono uppercase tracking-widest transition-colors"
+                  className="text-xs text-foreground/70 hover:text-foreground/90 font-mono uppercase tracking-widest transition-colors font-semibold"
                 >
                   Made with &lt;3 by Uddalak
                 </a>
