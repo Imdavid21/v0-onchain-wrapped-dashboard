@@ -54,25 +54,24 @@ export class MoralisService implements IBlockchainDataService {
     return response.json()
   }
 
+  private isWithinTimeRange(timestamp: number, timeRange: TimeRange): boolean {
+    const txDate = new Date(timestamp * 1000)
+    return txDate >= timeRange.startDate && txDate <= timeRange.endDate
+  }
+
   async getTransactions(address: string, timeRange: TimeRange): Promise<WalletTransaction[]> {
     console.log("[v0] [Moralis] Fetching wallet history for:", address)
+    console.log("[v0] [Moralis] Date range:", timeRange.startDate.toISOString(), "to", timeRange.endDate.toISOString())
 
     try {
       const allTransactions: WalletTransaction[] = []
       let cursor: string | undefined
       const limit = 100 // Moralis max per request
-      const maxTransactions = 2000 // Fetch up to 2000 transactions to prevent timeouts
-      const maxTime = 25000 // 25 seconds max to prevent timeout
-      const startTime = Date.now()
+      const maxTransactions = 10000 // Fetch up to 10,000 transactions for comprehensive analysis
 
       console.log(`[v0] [Moralis] Fetching up to ${maxTransactions} transactions with pagination...`)
 
       while (allTransactions.length < maxTransactions) {
-        if (Date.now() - startTime > maxTime) {
-          console.log(`[v0] [Moralis] Approaching timeout limit, stopping at ${allTransactions.length} transactions`)
-          break
-        }
-
         const params: Record<string, string> = {
           chain: this.chain,
           order: "DESC",
@@ -90,23 +89,69 @@ export class MoralisService implements IBlockchainDataService {
           break
         }
 
-        const transactions = data.result.map((tx: any) => ({
-          hash: tx.hash,
-          from: tx.from_address,
-          to: tx.to_address || "",
-          value: tx.value || "0",
-          timestamp: Math.floor(new Date(tx.block_timestamp).getTime() / 1000),
-          blockNumber: Number.parseInt(tx.block_number),
-          gasUsed: tx.gas_used || "0",
-          gasPrice: tx.gas_price || "0",
-          status: tx.receipt_status === "1" ? 1 : 0,
-          methodId: tx.input?.slice(0, 10) || "0x",
-          functionName: tx.decoded_call?.label || "",
-        }))
+        const transactions = data.result
+          .map((tx: any) => {
+            const timestamp = Math.floor(new Date(tx.block_timestamp).getTime() / 1000)
+
+            if (!this.isWithinTimeRange(timestamp, timeRange)) {
+              return null
+            }
+
+            // Moralis returns these as strings, ensure they're captured properly
+            const gasUsed = tx.gas_used || tx.receipt_gas_used || "0"
+            const gasPrice = tx.gas_price || "0"
+            const maxFeePerGas = tx.max_fee_per_gas || tx.transaction?.max_fee_per_gas || undefined
+            const maxPriorityFeePerGas =
+              tx.max_priority_fee_per_gas || tx.transaction?.max_priority_fee_per_gas || undefined
+            const baseFeePerGas = tx.base_fee_per_gas || tx.block?.base_fee_per_gas || undefined
+
+            // Debug log for first few transactions
+            if (allTransactions.length < 5) {
+              console.log(`[v0] [Moralis] Tx gas data:`, {
+                hash: tx.hash?.slice(0, 10),
+                gasUsed,
+                gasPrice,
+                maxFeePerGas,
+                baseFeePerGas,
+              })
+            }
+
+            return {
+              hash: tx.hash,
+              from: tx.from_address,
+              to: tx.to_address || "",
+              value: tx.value || "0",
+              timestamp,
+              blockNumber: Number.parseInt(tx.block_number),
+              gasUsed,
+              gasPrice,
+              maxFeePerGas,
+              maxPriorityFeePerGas,
+              baseFeePerGas,
+              status: tx.receipt_status === "1" ? "success" : "failed",
+              methodId: tx.input?.slice(0, 10) || "0x",
+              functionName: tx.decoded_call?.label || "",
+              valueUSD: tx.value_usd ? tx.value_usd.toString() : undefined,
+            }
+          })
+          .filter((tx: any) => tx !== null)
 
         allTransactions.push(...transactions)
-        console.log(`[v0] [Moralis] Fetched ${transactions.length} transactions (total: ${allTransactions.length})`)
+        console.log(
+          `[v0] [Moralis] Fetched ${transactions.length} transactions in range (total: ${allTransactions.length})`,
+        )
 
+        if (data.result.length > 0) {
+          const lastTxTimestamp = Math.floor(
+            new Date(data.result[data.result.length - 1].block_timestamp).getTime() / 1000,
+          )
+          if (lastTxTimestamp < timeRange.startDate.getTime() / 1000) {
+            console.log("[v0] [Moralis] Reached transactions before date range, stopping pagination")
+            break
+          }
+        }
+
+        // Check if there's a next page
         if (!data.cursor) {
           console.log("[v0] [Moralis] No more pages available")
           break
@@ -115,7 +160,7 @@ export class MoralisService implements IBlockchainDataService {
         cursor = data.cursor
       }
 
-      console.log(`[v0] [Moralis] Total transactions fetched: ${allTransactions.length}`)
+      console.log(`[v0] [Moralis] Total transactions fetched in range: ${allTransactions.length}`)
       return allTransactions
     } catch (error) {
       console.error("[v0] [Moralis] getTransactions error:", error)
@@ -181,21 +226,44 @@ export class MoralisService implements IBlockchainDataService {
           break
         }
 
-        const transfers = data.result.map((transfer: any) => ({
-          hash: transfer.transaction_hash,
-          from: transfer.from_address,
-          to: transfer.to_address,
-          contractAddress: transfer.address,
-          value: transfer.value || "0",
-          timestamp: Math.floor(new Date(transfer.block_timestamp).getTime() / 1000),
-          blockNumber: Number.parseInt(transfer.block_number),
-          tokenSymbol: transfer.symbol || "UNKNOWN",
-          tokenName: transfer.name || "Unknown",
-          decimals: Number.parseInt(transfer.decimals || "18"),
-        }))
+        const transfers = data.result
+          .map((transfer: any) => {
+            const timestamp = Math.floor(new Date(transfer.block_timestamp).getTime() / 1000)
+
+            if (!this.isWithinTimeRange(timestamp, timeRange)) {
+              return null
+            }
+
+            return {
+              hash: transfer.transaction_hash,
+              from: transfer.from_address,
+              to: transfer.to_address,
+              contractAddress: transfer.address,
+              value: transfer.value || "0",
+              timestamp,
+              blockNumber: Number.parseInt(transfer.block_number),
+              tokenSymbol: transfer.symbol || "UNKNOWN",
+              tokenName: transfer.name || "Unknown",
+              decimals: Number.parseInt(transfer.decimals || "18"),
+              valueUSD: transfer.value_usd ? transfer.value_usd.toString() : undefined,
+            }
+          })
+          .filter((t: any) => t !== null)
 
         allTransfers.push(...transfers)
-        console.log(`[v0] [Moralis] Fetched ${transfers.length} token transfers (total: ${allTransfers.length})`)
+        console.log(
+          `[v0] [Moralis] Fetched ${transfers.length} token transfers in range (total: ${allTransfers.length})`,
+        )
+
+        if (data.result.length > 0) {
+          const lastTimestamp = Math.floor(
+            new Date(data.result[data.result.length - 1].block_timestamp).getTime() / 1000,
+          )
+          if (lastTimestamp < timeRange.startDate.getTime() / 1000) {
+            console.log("[v0] [Moralis] Reached transfers before date range, stopping")
+            break
+          }
+        }
 
         if (!data.cursor) {
           console.log("[v0] [Moralis] No more transfer pages available")
@@ -205,7 +273,7 @@ export class MoralisService implements IBlockchainDataService {
         cursor = data.cursor
       }
 
-      console.log(`[v0] [Moralis] Total token transfers fetched: ${allTransfers.length}`)
+      console.log(`[v0] [Moralis] Total token transfers fetched in range: ${allTransfers.length}`)
       return allTransfers
     } catch (error) {
       console.error("[v0] [Moralis] getTokenTransfers error:", error)
@@ -270,20 +338,40 @@ export class MoralisService implements IBlockchainDataService {
           break
         }
 
-        const transfers = data.result.map((transfer: any) => ({
-          hash: transfer.transaction_hash,
-          from: transfer.from_address,
-          to: transfer.to_address,
-          contractAddress: transfer.token_address,
-          tokenId: transfer.token_id,
-          timestamp: Math.floor(new Date(transfer.block_timestamp).getTime() / 1000),
-          blockNumber: Number.parseInt(transfer.block_number),
-          tokenName: transfer.name || "Unknown",
-          collectionName: transfer.collection_name || transfer.name || "",
-        }))
+        const transfers = data.result
+          .map((transfer: any) => {
+            const timestamp = Math.floor(new Date(transfer.block_timestamp).getTime() / 1000)
+
+            if (!this.isWithinTimeRange(timestamp, timeRange)) {
+              return null
+            }
+
+            return {
+              hash: transfer.transaction_hash,
+              from: transfer.from_address,
+              to: transfer.to_address,
+              contractAddress: transfer.token_address,
+              tokenId: transfer.token_id,
+              timestamp,
+              blockNumber: Number.parseInt(transfer.block_number),
+              tokenName: transfer.name || "Unknown",
+              collectionName: transfer.collection_name || transfer.name || "",
+            }
+          })
+          .filter((t: any) => t !== null)
 
         allTransfers.push(...transfers)
-        console.log(`[v0] [Moralis] Fetched ${transfers.length} NFT transfers (total: ${allTransfers.length})`)
+        console.log(`[v0] [Moralis] Fetched ${transfers.length} NFT transfers in range (total: ${allTransfers.length})`)
+
+        if (data.result.length > 0) {
+          const lastTimestamp = Math.floor(
+            new Date(data.result[data.result.length - 1].block_timestamp).getTime() / 1000,
+          )
+          if (lastTimestamp < timeRange.startDate.getTime() / 1000) {
+            console.log("[v0] [Moralis] Reached NFT transfers before date range, stopping")
+            break
+          }
+        }
 
         if (!data.cursor) {
           console.log("[v0] [Moralis] No more NFT transfer pages available")
@@ -293,7 +381,7 @@ export class MoralisService implements IBlockchainDataService {
         cursor = data.cursor
       }
 
-      console.log(`[v0] [Moralis] Total NFT transfers fetched: ${allTransfers.length}`)
+      console.log(`[v0] [Moralis] Total NFT transfers fetched in range: ${allTransfers.length}`)
       return allTransfers
     } catch (error) {
       console.error("[v0] [Moralis] getNFTTransfers error:", error)

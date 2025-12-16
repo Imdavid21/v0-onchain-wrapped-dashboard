@@ -26,18 +26,12 @@ export function InsightsSection({ data }: InsightsSectionProps) {
       value: data.transactions?.totalTransactions || 0,
       icon: Activity,
     },
-    ...(data.tokens?.topTokensByTransactionCount?.[0]?.symbol &&
-    data.tokens.topTokensByTransactionCount[0].symbol !== "TOKEN" &&
-    !data.tokens.topTokensByTransactionCount[0].symbol.startsWith("0x")
-      ? [
-          {
-            label: "TOP TOKEN TRADED",
-            value: data.tokens.topTokensByTransactionCount[0].symbol,
-            suffix: ` (${data.tokens.topTokensByTransactionCount[0].transactionCount}x)`,
-            icon: TrendingUp,
-          },
-        ]
-      : []),
+    {
+      label: "TOP TOKEN TRADED",
+      value: data.tokens?.topTokensByTransactionCount?.[0]?.symbol || "N/A",
+      suffix: ` (${data.tokens?.topTokensByTransactionCount?.[0]?.transactionCount || 0}x)`,
+      icon: TrendingUp,
+    },
     {
       label: "TOTAL VOLUME",
       value: Number.parseFloat(data.transactions?.totalValueTransferredUSD || "0"),

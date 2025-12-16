@@ -4,7 +4,7 @@ import { useState } from "react"
 import type { WrappedData } from "@/types/onchain-wrapped"
 import { Button } from "@/components/ui/button"
 import { Share2, Check, Download } from "lucide-react"
-import { shareToTwitter, shareToFarcaster, shareToBaseApp, copyDeepLink, printPageAsPDF } from "@/lib/utils/share"
+import { shareToTwitter, shareToFarcaster, shareToBaseApp, copyDeepLink, downloadCardAsJPG } from "@/lib/utils/share"
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from "@/components/ui/dropdown-menu"
 
 interface FooterCardProps {
@@ -61,18 +61,17 @@ export function FooterCard({ data, address }: FooterCardProps) {
     }
   }
 
-  const handleSaveImage = async () => {
+  const handleSaveImage = async (side: "front" | "back" | "both") => {
     setIsDownloading(true)
     setDownloadError(null)
     try {
-      console.log("[v0] Save image button clicked - opening print dialog")
-      await printPageAsPDF()
-      console.log("[v0] Print dialog opened successfully")
+      console.log(`[v0] Saving ${side} as JPG`)
+      await downloadCardAsJPG(address, side)
+      console.log("[v0] Download successful")
     } catch (error) {
       console.error("[v0] Save image error:", error)
-      const errorMessage = error instanceof Error ? error.message : "Failed to open print dialog. Please try again."
+      const errorMessage = error instanceof Error ? error.message : "Failed to save image. Please try again."
       setDownloadError(errorMessage)
-
       setTimeout(() => setDownloadError(null), 5000)
     } finally {
       setIsDownloading(false)
@@ -101,14 +100,28 @@ export function FooterCard({ data, address }: FooterCardProps) {
         )}
 
         <div className="flex flex-wrap justify-center gap-4">
-          <Button
-            onClick={handleSaveImage}
-            disabled={isDownloading || !address}
-            className="gap-2 border-2 border-foreground bg-foreground text-background hover:bg-background hover:text-foreground uppercase font-bold tracking-wider transition-all duration-300 px-6 py-6 disabled:opacity-50 disabled:cursor-not-allowed"
-          >
-            <Download className="w-5 h-5" strokeWidth={2.5} />
-            {isDownloading ? "SAVING..." : "SAVE IMAGE"}
-          </Button>
+          <DropdownMenu>
+            <DropdownMenuTrigger asChild>
+              <Button
+                disabled={isDownloading || !address}
+                className="gap-2 border-2 border-foreground bg-foreground text-background hover:bg-background hover:text-foreground uppercase font-bold tracking-wider transition-all duration-300 px-6 py-6 disabled:opacity-50 disabled:cursor-not-allowed"
+              >
+                <Download className="w-5 h-5" strokeWidth={2.5} />
+                {isDownloading ? "SAVING..." : "SAVE IMAGE"}
+              </Button>
+            </DropdownMenuTrigger>
+            <DropdownMenuContent align="center" className="w-48">
+              <DropdownMenuItem onClick={() => handleSaveImage("front")}>
+                <span className="font-bold">Front Side (Score)</span>
+              </DropdownMenuItem>
+              <DropdownMenuItem onClick={() => handleSaveImage("back")}>
+                <span className="font-bold">Back Side (Insights)</span>
+              </DropdownMenuItem>
+              <DropdownMenuItem onClick={() => handleSaveImage("both")}>
+                <span className="font-bold">Both Sides</span>
+              </DropdownMenuItem>
+            </DropdownMenuContent>
+          </DropdownMenu>
 
           <DropdownMenu>
             <DropdownMenuTrigger asChild>

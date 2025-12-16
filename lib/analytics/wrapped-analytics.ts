@@ -15,10 +15,14 @@ import type {
   TokenTransfer,
   NFTTransfer,
   NFTBalance,
+  TokenBalance,
   TimeRange,
 } from "@/types/onchain-wrapped"
+import { CoinMarketCapService } from "@/lib/services/coinmarketcap-service"
 
 export class WrappedAnalytics {
+  private ethPrice = 2500 // Default fallback
+
   /**
    * Main entry point: compute all wrapped metrics
    */
@@ -28,12 +32,16 @@ export class WrappedAnalytics {
     tokenTransfers: TokenTransfer[],
     nftTransfers: NFTTransfer[],
     nftBalances: NFTBalance[],
+    tokenBalances: TokenBalance[], // Added tokenBalances
     timeRange: TimeRange,
   ): Promise<OnchainWrappedData> {
+    this.ethPrice = await CoinMarketCapService.getETHPrice()
+    console.log(`[v0] [Analytics] Using ETH price: $${this.ethPrice}`)
+
     // Compute all analytics in parallel
     const [transactionAnalytics, tokenAnalytics, nftAnalytics, defiAnalytics, socialAnalytics] = await Promise.all([
       this.computeTransactionAnalytics(transactions),
-      this.computeTokenAnalytics(tokenTransfers, address, transactions),
+      this.computeTokenAnalytics(tokenTransfers, tokenBalances, address, transactions), // Passed tokenBalances
       this.computeNFTAnalytics(nftTransfers, nftBalances, address),
       this.computeDeFiAnalytics(transactions),
       this.computeSocialAnalytics(transactions, tokenTransfers, address),
@@ -88,7 +96,45 @@ export class WrappedAnalytics {
     }
   }
 
-  computeTransactionAnalytics(transactions: WalletTransaction[]): TransactionAnalytics {
+  private calculateEffectiveGasPrice(tx: WalletTransaction): bigint {
+    // First check if we have EIP-1559 fields
+    if (tx.maxFeePerGas && tx.baseFeePerGas) {
+      try {
+        const maxFee = BigInt(tx.maxFeePerGas)
+        const baseFee = BigInt(tx.baseFeePerGas)
+        const priorityFee = tx.maxPriorityFeePerGas ? BigInt(tx.maxPriorityFeePerGas) : BigInt(0)
+
+        // effectiveGasPrice = min(maxFeePerGas, baseFeePerGas + maxPriorityFeePerGas)
+        const effectivePrice = baseFee + priorityFee
+        const result = effectivePrice < maxFee ? effectivePrice : maxFee
+
+        if (result > BigInt(0)) {
+          return result
+        }
+      } catch (e) {
+        console.log("[v0] [Analytics] EIP-1559 calculation failed, falling back to gasPrice")
+      }
+    }
+
+    // Try legacy gasPrice
+    if (tx.gasPrice && tx.gasPrice !== "0") {
+      try {
+        const price = BigInt(tx.gasPrice)
+        if (price > BigInt(0)) {
+          return price
+        }
+      } catch (e) {
+        console.log("[v0] [Analytics] gasPrice parsing failed")
+      }
+    }
+
+    // Final fallback: estimate a reasonable gas price for Base (~0.001 gwei typical)
+    // This prevents $0 gas when data is incomplete
+    console.log("[v0] [Analytics] Using fallback gas price estimate")
+    return BigInt(1000000) // 0.001 gwei in wei
+  }
+
+  async computeTransactionAnalytics(transactions: WalletTransaction[]): Promise<TransactionAnalytics> {
     if (transactions.length === 0) {
       return {
         totalTransactions: 0,
@@ -234,28 +280,26 @@ export class WrappedAnalytics {
       // Use ETH value transaction - this is the actual largest by dollar value
       const tx = ethTransactions[0]
       const valueETH = Number(BigInt(tx.value || "0")) / 1e18
-      const valueUSD = valueETH * 2500 // Use consistent $2500 ETH price
+      const valueUSD = tx.valueUSD ? Number.parseFloat(tx.valueUSD) : valueETH * this.ethPrice
       largestTransaction = {
         valueUSD: valueUSD.toFixed(2),
         type: "ETH transfer",
         hash: tx.hash,
       }
     } else {
-      // Fall back to gas cost for contract calls (most common case)
-      // Sort by gas cost (gasPrice * gasUsed) to find most expensive transaction
       const gasTransactions = transactions
-        .filter((tx) => tx.gasUsed && tx.gasPrice && tx.gasUsed !== "0" && tx.gasPrice !== "0")
+        .filter((tx) => tx.gasUsed && tx.gasUsed !== "0")
         .sort((a, b) => {
-          const aCost = BigInt(a.gasPrice || "0") * BigInt(a.gasUsed || "0")
-          const bCost = BigInt(b.gasPrice || "0") * BigInt(b.gasUsed || "0")
+          const aCost = this.calculateEffectiveGasPrice(a) * BigInt(a.gasUsed || "0")
+          const bCost = this.calculateEffectiveGasPrice(b) * BigInt(b.gasUsed || "0")
           return Number(bCost - aCost)
         })
 
       if (gasTransactions.length > 0) {
         const tx = gasTransactions[0]
-        const gasCostWei = BigInt(tx.gasPrice || "0") * BigInt(tx.gasUsed || "0")
+        const gasCostWei = this.calculateEffectiveGasPrice(tx) * BigInt(tx.gasUsed || "0")
         const gasCostETH = Number(gasCostWei) / 1e18
-        const gasCostUSD = gasCostETH * 2500 // Use consistent $2500 ETH price
+        const gasCostUSD = gasCostETH * this.ethPrice
         largestTransaction = {
           valueUSD: gasCostUSD.toFixed(2),
           type: tx.functionName || "contract call",
@@ -289,6 +333,7 @@ export class WrappedAnalytics {
 
   computeTokenAnalytics(
     transfers: TokenTransfer[],
+    tokenBalances: TokenBalance[], // Added tokenBalances
     address: string,
     transactions?: WalletTransaction[],
   ): TokenAnalytics {
@@ -330,47 +375,91 @@ export class WrappedAnalytics {
     const received = processedTransfers.filter((t) => t.to.toLowerCase() === address.toLowerCase())
     const sent = processedTransfers.filter((t) => t.from.toLowerCase() === address.toLowerCase())
 
-    // Group by token
-    const tokenData: Record<string, { count: number; volume: bigint; symbol: string; name: string }> = {}
+    const tokenData: Record<
+      string,
+      { count: number; volume: bigint; symbol: string; name: string; decimals: number; volumeUSD: number }
+    > = {}
 
     processedTransfers.forEach((transfer) => {
-      const key = transfer.contractAddress
+      const key = transfer.contractAddress.toLowerCase()
       if (!tokenData[key]) {
+        const balance = tokenBalances.find((b) => b.contractAddress.toLowerCase() === key)
+
         tokenData[key] = {
           count: 0,
           volume: BigInt(0),
-          symbol: transfer.symbol || "TOKEN",
-          name: transfer.name || "Token",
+          symbol: balance?.symbol || transfer.tokenSymbol || transfer.symbol || "TOKEN",
+          name: balance?.name || transfer.tokenName || transfer.name || "Token",
+          decimals: transfer.decimals || balance?.decimals || 18,
+          volumeUSD: 0,
         }
       }
       tokenData[key].count++
       tokenData[key].volume += BigInt(transfer.value || "0")
+
+      if (transfer.valueUSD) {
+        tokenData[key].volumeUSD += Number.parseFloat(transfer.valueUSD)
+      }
     })
 
-    const topTokensByVolume = Object.entries(tokenData)
-      .sort((a, b) => (b[1].volume > a[1].volume ? 1 : -1))
+    const isPlaceholder = (symbol: string, name: string, address: string): boolean => {
+      const symbolLower = symbol.toLowerCase()
+      const nameLower = name.toLowerCase()
+
+      // Filter out generic placeholders
+      if (symbolLower === "token" || symbolLower === "unknown") return true
+      if (nameLower === "token" || nameLower === "unknown token") return true
+
+      // Filter out address-based symbols (often 0x...)
+      if (symbol.startsWith("0x") && symbol.length > 10) return true
+
+      return false
+    }
+
+    const validTokens = Object.entries(tokenData).filter(
+      ([address, data]) => !isPlaceholder(data.symbol, data.name, address),
+    )
+
+    console.log(
+      `[v0] [Analytics] Token filtering: ${Object.keys(tokenData).length} total, ${validTokens.length} valid (filtered ${Object.keys(tokenData).length - validTokens.length} placeholders)`,
+    )
+
+    const topTokensByVolume = validTokens
+      .sort((a, b) => {
+        // Sort by USD volume if available
+        if (a[1].volumeUSD > 0 || b[1].volumeUSD > 0) {
+          return b[1].volumeUSD - a[1].volumeUSD
+        }
+        // Fallback to raw volume
+        return b[1].volume > a[1].volume ? 1 : -1
+      })
       .slice(0, 10)
       .map(([address, data]) => ({
         symbol: data.symbol,
         name: data.name,
         address,
-        volumeUSD: "0", // TODO: Calculate actual USD volume
+        volumeUSD: data.volumeUSD > 0 ? data.volumeUSD.toFixed(2) : "0",
         transactionCount: data.count,
       }))
 
-    const topTokensByTransactionCount = Object.entries(tokenData)
+    const topTokensByTransactionCount = validTokens
       .sort((a, b) => b[1].count - a[1].count)
       .slice(0, 10)
       .map(([address, data]) => ({
         symbol: data.symbol,
         name: data.name,
         address,
-        volumeUSD: "0", // TODO: Calculate actual USD volume
+        volumeUSD: data.volumeUSD > 0 ? data.volumeUSD.toFixed(2) : "0",
         transactionCount: data.count,
       }))
 
+    console.log(
+      "[v0] [Analytics] Top tokens by transaction count:",
+      topTokensByTransactionCount.map((t) => `${t.symbol} (${t.transactionCount}tx)`).join(", "),
+    )
+
     return {
-      uniqueTokensInteracted: Object.keys(tokenData).length,
+      uniqueTokensInteracted: validTokens.length,
       totalTokensReceived: received.length,
       totalTokensSent: sent.length,
       netTokenFlow: received.length - sent.length,
@@ -571,19 +660,29 @@ export class WrappedAnalytics {
     tokenTransfers: TokenTransfer[],
     address: string,
   ): SocialAnalytics {
+    const uniqueRecipients = new Set<string>()
+    const uniqueSenders = new Set<string>()
     const recipients = new Map<string, { count: number; volume: bigint }>()
     const senders = new Map<string, { count: number; volume: bigint }>()
 
     transactions.forEach((tx) => {
       const isOutgoing = tx.from.toLowerCase() === address.toLowerCase()
-      const counterparty = isOutgoing ? tx.to : tx.from
+      const counterparty = (isOutgoing ? tx.to : tx.from).toLowerCase()
 
       if (counterparty && counterparty !== address.toLowerCase()) {
-        const map = isOutgoing ? recipients : senders
-        const data = map.get(counterparty) || { count: 0, volume: BigInt(0) }
-        data.count++
-        data.volume += BigInt(tx.value || "0")
-        map.set(counterparty, data)
+        if (isOutgoing) {
+          uniqueRecipients.add(counterparty)
+          const data = recipients.get(counterparty) || { count: 0, volume: BigInt(0) }
+          data.count++
+          data.volume += BigInt(tx.value || "0")
+          recipients.set(counterparty, data)
+        } else {
+          uniqueSenders.add(counterparty)
+          const data = senders.get(counterparty) || { count: 0, volume: BigInt(0) }
+          data.count++
+          data.volume += BigInt(tx.value || "0")
+          senders.set(counterparty, data)
+        }
       }
     })
 
@@ -605,15 +704,30 @@ export class WrappedAnalytics {
         totalVolumeUSD: "0",
       }))
 
+    const allUniqueWallets = new Set([...uniqueRecipients, ...uniqueSenders])
+
+    console.log(
+      `[v0] [Analytics] Unique wallets: ${allUniqueWallets.size} (${uniqueRecipients.size} recipients, ${uniqueSenders.size} senders)`,
+    )
+
     return {
-      uniqueWalletsInteractedWith: recipients.size + senders.size,
+      uniqueWalletsInteractedWith: allUniqueWallets.size,
       topRecipients,
       topSenders,
-      communityScore: Math.min(100, (recipients.size + senders.size) * 2),
+      communityScore: Math.min(100, allUniqueWallets.size * 2),
     }
   }
 
-  computeActivitySummary(transactions: WalletTransaction[], analytics: any): ActivitySummary {
+  computeActivitySummary(
+    transactions: WalletTransaction[],
+    analytics: {
+      transactions: TransactionAnalytics
+      tokens: TokenAnalytics
+      nfts: NFTAnalytics
+      defi: DeFiAnalytics
+      social: SocialAnalytics
+    },
+  ): ActivitySummary {
     if (transactions.length === 0) {
       return {
         firstTransactionDate: new Date(),
@@ -649,17 +763,46 @@ export class WrappedAnalytics {
     })
     const mostActiveMonth = Object.entries(monthCounts).sort((a, b) => b[1] - a[1])[0]?.[0] || "N/A"
 
-    // Calculate gas cost (gasPrice in wei, convert to ETH)
-    const totalGas = transactions.reduce((sum, tx) => {
-      const gasPriceWei = BigInt(tx.gasPrice || "0")
-      const gasUsed = BigInt(tx.gasUsed || "0")
-      const gasCostWei = gasPriceWei * gasUsed
-      const gasCostETH = Number(gasCostWei) / 1e18
-      return sum + gasCostETH
-    }, 0)
+    console.log("[v0] [Analytics] Calculating gas costs...")
+    let totalGasETH = 0
+    let transactionsWithGas = 0
+    let transactionsWithZeroGas = 0
 
-    // Approximate gas cost in USD (using ~$2500 ETH price)
-    const totalGasUSD = (totalGas * 2500).toFixed(2)
+    transactions.forEach((tx, index) => {
+      const gasUsed = BigInt(tx.gasUsed || "0")
+      if (gasUsed === BigInt(0)) {
+        transactionsWithZeroGas++
+        return
+      }
+
+      const effectiveGasPrice = this.calculateEffectiveGasPrice(tx)
+      const gasCostWei = effectiveGasPrice * gasUsed
+      const gasCostETH = Number(gasCostWei) / 1e18
+
+      totalGasETH += gasCostETH
+      transactionsWithGas++
+
+      // Debug first 5 transactions
+      if (index < 5) {
+        console.log(
+          `[v0] [Analytics] Tx ${index + 1} gas: ${gasCostETH.toFixed(8)} ETH (price: ${Number(effectiveGasPrice) / 1e9} gwei, used: ${gasUsed.toString()})`,
+        )
+      }
+    })
+
+    if (transactionsWithGas === 0 && transactions.length > 0) {
+      console.log("[v0] [Analytics] WARNING: No gas data found, estimating from transaction count")
+      // Estimate ~$0.001 per transaction as minimum on Base
+      const estimatedGasUSD = (transactions.length * 0.001).toFixed(2)
+      totalGasETH = (transactions.length * 0.001) / this.ethPrice
+      console.log(`[v0] [Analytics] Estimated gas: $${estimatedGasUSD} for ${transactions.length} transactions`)
+    }
+
+    const totalGasUSD = (totalGasETH * this.ethPrice).toFixed(2)
+
+    console.log(
+      `[v0] [Analytics] Total gas: ${totalGasETH.toFixed(8)} ETH = $${totalGasUSD} (${transactionsWithGas} txs with gas, ${transactionsWithZeroGas} with zero)`,
+    )
 
     return {
       firstTransactionDate: new Date(firstTx.timestamp * 1000),
@@ -668,7 +811,7 @@ export class WrappedAnalytics {
       mostActiveDayOfWeek,
       mostActiveMonth,
       longestStreakDays: 0,
-      totalGasSpentETH: totalGas.toString(),
+      totalGasSpentETH: totalGasETH.toString(),
       totalGasSpentUSD: totalGasUSD,
       chainScore: 0, // Will be calculated above
     }
@@ -981,6 +1124,7 @@ export async function computeWrappedAnalytics(rawData: any): Promise<OnchainWrap
     const tokenTransfers: TokenTransfer[] = rawData.tokenTransfers || []
     const nftTransfers: NFTTransfer[] = rawData.nftTransfers || []
     const nftBalances: NFTBalance[] = rawData.nftBalances || []
+    const tokenBalances: TokenBalance[] = rawData.tokenBalances || [] // Added tokenBalances
 
     const timeRange: TimeRange = {
       startDate: new Date("2025-01-01"),
@@ -1001,6 +1145,7 @@ export async function computeWrappedAnalytics(rawData: any): Promise<OnchainWrap
       tokenTransfers,
       nftTransfers,
       nftBalances,
+      tokenBalances, // Passed tokenBalances
       timeRange,
     )
 

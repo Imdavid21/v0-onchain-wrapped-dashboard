@@ -63,8 +63,8 @@ export function PortfolioCard({ data }: PortfolioCardProps) {
                 </div>
               )}
               <div>
-                <p className="font-bold text-lg uppercase tracking-wide">{token.symbol}</p>
-                <p className="text-xs font-mono uppercase tracking-wider opacity-60">{token.name || token.symbol}</p>
+                <p className="font-bold text-lg uppercase tracking-wide">{token.name || token.symbol}</p>
+                <p className="text-xs font-mono uppercase tracking-wider opacity-60">{token.symbol}</p>
               </div>
             </div>
 

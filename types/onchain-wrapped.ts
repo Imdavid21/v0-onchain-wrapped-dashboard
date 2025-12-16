@@ -167,7 +167,11 @@ export interface WalletTransaction {
   value: string
   gasUsed: string
   gasPrice: string
+  maxFeePerGas?: string
+  maxPriorityFeePerGas?: string
+  baseFeePerGas?: string
   timestamp: number
+  blockNumber: number
   status: "success" | "failed"
   methodId?: string
   functionName?: string
@@ -183,7 +187,7 @@ export interface TokenBalance {
   name: string
   decimals: number
   balance: string
-  valueUSD?: string
+  valueUSD?: number
   logo?: string
 }
 
@@ -205,6 +209,10 @@ export interface TokenTransfer {
   transactionHash: string
   symbol?: string
   name?: string
+  tokenSymbol?: string
+  tokenName?: string
+  decimals?: number
+  valueUSD?: string
 }
 
 export interface NFTTransfer {

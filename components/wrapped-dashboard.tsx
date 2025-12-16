@@ -11,7 +11,6 @@ import { saveToLeaderboard } from "@/lib/utils/leaderboard"
 import { useName } from "@coinbase/onchainkit/identity"
 import { base } from "viem/chains"
 import { PokemonCard } from "@/components/dashboard/pokemon-card"
-// import { InsightsSection } from "@/components/dashboard/insights-section"
 
 interface WrappedDashboardProps {
   manualAddress?: string
@@ -19,8 +18,11 @@ interface WrappedDashboardProps {
 
 export function WrappedDashboard({ manualAddress }: WrappedDashboardProps) {
   const { address: connectedAddress } = useAccount()
-
   const address = manualAddress || connectedAddress
+
+  const [loadingStartTime, setLoadingStartTime] = useState<number | null>(null)
+  const [estimatedTimeLeft, setEstimatedTimeLeft] = useState(10)
+  const [funMessage, setFunMessage] = useState("Scanning the blockchain...")
 
   const { data: wrappedData, isLoading, error, refetch } = useWrappedData(address)
 
@@ -30,13 +32,39 @@ export function WrappedDashboard({ manualAddress }: WrappedDashboardProps) {
   })
 
   useEffect(() => {
-    console.log("[v0] useEffect triggered:", {
-      hasWrappedData: !!wrappedData,
-      hasAddress: !!address,
-      chainScore: wrappedData?.summary?.chainScore,
-      basename,
-    })
+    if (isLoading && !loadingStartTime) {
+      setLoadingStartTime(Date.now())
+    }
+  }, [isLoading, loadingStartTime])
 
+  useEffect(() => {
+    if (!isLoading || !loadingStartTime) return
+
+    const interval = setInterval(() => {
+      const elapsed = Math.floor((Date.now() - loadingStartTime) / 1000)
+      const remaining = Math.max(0, 10 - elapsed)
+      setEstimatedTimeLeft(remaining)
+
+      // Fun messages based on elapsed time
+      if (elapsed < 3) {
+        setFunMessage("Scanning the blockchain...")
+      } else if (elapsed < 6) {
+        setFunMessage("Analyzing your onchain activity...")
+      } else if (elapsed < 10) {
+        setFunMessage("Computing your score...")
+      } else if (elapsed < 15) {
+        setFunMessage("Almost there...")
+      } else if (elapsed < 20) {
+        setFunMessage("Phew, how based are you?!")
+      } else {
+        setFunMessage("This is taking longer than usual... but worth the wait!")
+      }
+    }, 1000)
+
+    return () => clearInterval(interval)
+  }, [isLoading, loadingStartTime])
+
+  useEffect(() => {
     if (wrappedData && address && wrappedData?.summary?.chainScore !== undefined) {
       const getSkillLevel = (score: number) => {
         if (score >= 91) return "LEGENDARY"
@@ -48,8 +76,6 @@ export function WrappedDashboard({ manualAddress }: WrappedDashboardProps) {
       }
 
       const skillLevel = getSkillLevel(wrappedData.summary.chainScore)
-
-      console.log("[v0] Attempting to save to leaderboard...")
 
       saveToLeaderboard(
         address,
@@ -65,153 +91,54 @@ export function WrappedDashboard({ manualAddress }: WrappedDashboardProps) {
     }
   }, [wrappedData, address, basename])
 
-  const [loadingProgress, setLoadingProgress] = useState(0)
-  const [blocks, setBlocks] = useState<Array<{ id: number; active: boolean; newest: boolean }>>([])
-
-  useEffect(() => {
-    if (!isLoading) return
-
-    // Simulate progress
-    const progressInterval = setInterval(() => {
-      setLoadingProgress((prev) => {
-        if (prev >= 100) return 0
-        return prev + Math.random() * 15
-      })
-    }, 300)
-
-    // Animate blocks
-    const blockInterval = setInterval(() => {
-      setBlocks((prev) => {
-        const newBlocks = [...prev]
-        const newBlock = {
-          id: Date.now(),
-          active: true,
-          newest: true,
-        }
-
-        // Mark previous newest as not newest
-        newBlocks.forEach((block) => (block.newest = false))
-
-        newBlocks.push(newBlock)
-
-        // Keep only last 60 blocks
-        if (newBlocks.length > 60) {
-          newBlocks.shift()
-        }
-
-        return newBlocks
-      })
-    }, 150)
-
-    return () => {
-      clearInterval(progressInterval)
-      clearInterval(blockInterval)
-    }
-  }, [isLoading])
-
   if (isLoading) {
-    const fillThreshold = Math.min(Math.floor((loadingProgress / 100) * 7), 7)
+    const progress = Math.min(100, ((10 - estimatedTimeLeft) / 10) * 100)
 
     return (
-      <div className="min-h-screen flex items-center justify-center p-4 bg-background">
-        <div className="w-full max-w-2xl space-y-10 animate-in fade-in duration-500">
-          {/* Title with staggered animation */}
-          <div className="text-center space-y-3">
-            <h2
-              className="text-3xl font-bold text-foreground animate-in slide-in-from-bottom-4 duration-700"
-              style={{ animationDelay: "100ms" }}
-            >
-              Building Your Card
-            </h2>
-            <p
-              className="text-sm text-muted-foreground animate-in slide-in-from-bottom-4 duration-700"
-              style={{ animationDelay: "200ms" }}
-            >
-              Analyzing your Base blockchain activity
-            </p>
-          </div>
-
-          {/* Activity Indicator - inspired by reference */}
-          <div className="animate-in slide-in-from-bottom-4 duration-700" style={{ animationDelay: "300ms" }}>
-            <div className="flex items-center justify-between mb-4">
-              <span className="text-xs font-medium text-muted-foreground uppercase tracking-wider">
-                Data Collection
-              </span>
-              <span className="text-xs font-mono text-muted-foreground">{Math.floor(loadingProgress)}%</span>
-            </div>
-
-            <div className="flex items-center justify-center gap-4 px-6 py-4 rounded-xl bg-muted/20 border border-border/30 backdrop-blur-sm">
-              <span className="text-xs font-medium text-muted-foreground">Low</span>
-              <div className="flex gap-2">
-                {Array.from({ length: 7 }).map((_, i) => {
-                  const isFilled = i < fillThreshold
-                  return (
-                    <div
-                      key={i}
-                      className={`w-3 h-3 rounded-full transition-all duration-300 ease-out ${
-                        isFilled ? "bg-blue-500 shadow-lg shadow-blue-500/50 scale-110" : "bg-blue-500/20"
-                      }`}
-                      style={{
-                        transitionDelay: `${i * 50}ms`,
-                      }}
-                    />
-                  )
-                })}
-              </div>
-              <span className="text-xs font-medium text-muted-foreground">High</span>
-            </div>
-          </div>
-
-          {/* Animated Block Grid - minimal Base theme */}
-          <div className="animate-in slide-in-from-bottom-4 duration-700" style={{ animationDelay: "400ms" }}>
-            <div className="relative overflow-hidden rounded-xl bg-gradient-to-br from-muted/10 to-muted/5 border border-border/20 p-6 backdrop-blur-sm">
-              <div className="grid grid-cols-15 gap-2">
-                {blocks.slice(-60).map((block) => (
-                  <div
-                    key={block.id}
-                    className={`
-                      aspect-square rounded-full transition-all duration-500 ease-out
-                      ${block.active ? "bg-blue-500/40" : "bg-blue-500/5"}
-                      ${block.newest ? "ring-2 ring-blue-400/50 scale-125 shadow-lg shadow-blue-500/30" : "scale-100"}
-                    `}
-                  />
-                ))}
-                {/* Fill remaining slots */}
-                {Array.from({ length: Math.max(0, 60 - blocks.length) }).map((_, i) => (
-                  <div key={`empty-${i}`} className="aspect-square rounded-full bg-blue-500/5" />
-                ))}
-              </div>
-            </div>
-          </div>
-
-          {/* Progress bar */}
-          <div className="animate-in slide-in-from-bottom-4 duration-700" style={{ animationDelay: "500ms" }}>
-            <div className="h-1 bg-muted/20 rounded-full overflow-hidden">
+      <div className="min-h-screen flex items-center justify-center p-4 bg-gradient-to-br from-background via-background to-muted/20">
+        <div className="text-center space-y-8 max-w-md">
+          {/* Animated card outline */}
+          <div className="relative inline-flex mx-auto">
+            <div className="w-48 h-64 border-4 border-foreground/20 rounded-3xl relative overflow-hidden">
+              {/* Progress fill */}
               <div
-                className="h-full bg-gradient-to-r from-blue-500 to-blue-400 rounded-full transition-all duration-300 ease-out"
-                style={{ width: `${Math.min(loadingProgress, 100)}%` }}
+                className="absolute bottom-0 left-0 right-0 bg-gradient-to-t from-foreground/10 to-transparent transition-all duration-1000 ease-out"
+                style={{ height: `${progress}%` }}
               />
+
+              {/* Animated pattern */}
+              <div className="absolute inset-0 bg-hatch opacity-[0.03] animate-pulse" />
+
+              {/* Spinner in center */}
+              <div className="absolute inset-0 flex items-center justify-center">
+                <div className="relative">
+                  <div className="w-16 h-16 border-3 border-foreground/20 rounded-full" />
+                  <div className="absolute inset-0 w-16 h-16 border-3 border-foreground rounded-full animate-spin border-t-transparent" />
+                </div>
+              </div>
             </div>
           </div>
 
-          {/* Status indicators with staggered pulse */}
-          <div className="animate-in slide-in-from-bottom-4 duration-700" style={{ animationDelay: "600ms" }}>
-            <div className="flex items-center justify-center gap-3 text-xs text-muted-foreground">
-              <span className="flex items-center gap-2 animate-pulse">
-                <span className="w-1.5 h-1.5 rounded-full bg-blue-500" />
-                Scanning transactions
-              </span>
-              <span className="opacity-30">•</span>
-              <span className="flex items-center gap-2 animate-pulse" style={{ animationDelay: "300ms" }}>
-                <span className="w-1.5 h-1.5 rounded-full bg-blue-500" />
-                Computing metrics
-              </span>
-              <span className="opacity-30">•</span>
-              <span className="flex items-center gap-2 animate-pulse" style={{ animationDelay: "600ms" }}>
-                <span className="w-1.5 h-1.5 rounded-full bg-blue-500" />
-                Building card
-              </span>
+          {/* Progress text */}
+          <div className="space-y-3">
+            <h2 className="text-3xl font-black uppercase tracking-tight">{funMessage}</h2>
+
+            {/* Progress bar */}
+            <div className="w-full max-w-xs mx-auto">
+              <div className="h-2 border-2 border-foreground rounded-full overflow-hidden bg-background">
+                <div
+                  className="h-full bg-foreground transition-all duration-1000 ease-out"
+                  style={{ width: `${progress}%` }}
+                />
+              </div>
             </div>
+
+            {/* Time estimation */}
+            {estimatedTimeLeft > 0 ? (
+              <p className="text-sm font-mono text-muted-foreground">Estimated time: ~{estimatedTimeLeft}s</p>
+            ) : (
+              <p className="text-sm font-mono text-muted-foreground animate-pulse">Finalizing...</p>
+            )}
           </div>
         </div>
       </div>
@@ -245,15 +172,10 @@ export function WrappedDashboard({ manualAddress }: WrappedDashboardProps) {
   return (
     <div className="min-h-screen py-12">
       <div className="max-w-7xl mx-auto px-6 space-y-12">
-        {/* Pokemon-style card */}
         <div className="max-w-md mx-auto">
-          <PokemonCard key={address} data={wrappedData} address={address} isLoading={isLoading} />
+          <PokemonCard key={address} data={wrappedData} address={address} />
         </div>
 
-        {/* Insights section */}
-        {/* <InsightsSection data={wrappedData} /> */}
-
-        {/* Existing cards */}
         <SummaryCard data={wrappedData} />
         <TimelineCard data={wrappedData} />
         <FooterCard address={address} data={wrappedData} />

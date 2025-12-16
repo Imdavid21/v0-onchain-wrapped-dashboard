@@ -405,7 +405,7 @@ export async function downloadFullPageScreenshot(address?: string, format: "jpg"
 
 /**
  * Opens the browser's print dialog to save the page as PDF
- * Displays both front and back cards side by side
+ * Displays both front and back cards side by side with consistent dimensions
  */
 export async function printPageAsPDF() {
   console.log("[v0] Opening print dialog for PDF generation with both card sides...")
@@ -423,6 +423,17 @@ export async function printPageAsPDF() {
       throw new Error("Card element not found")
     }
 
+    const originalContainer = originalCard.querySelector("[data-card-container]") as HTMLElement
+    if (!originalContainer) {
+      throw new Error("Card container not found")
+    }
+
+    const cardRect = originalContainer.getBoundingClientRect()
+    const cardWidth = Math.round(cardRect.width)
+    const cardHeight = Math.round(cardRect.height)
+
+    console.log("[v0] Card dimensions:", { width: cardWidth, height: cardHeight })
+
     const printWrapper = document.createElement("div")
     printWrapper.id = "print-cards-wrapper"
     printWrapper.style.cssText = `
@@ -431,9 +442,11 @@ export async function printPageAsPDF() {
       left: 0;
       top: 0;
       width: 100%;
-      padding: 2rem;
+      height: 100%;
       background: white;
       z-index: 9999;
+      padding: 2rem;
+      box-sizing: border-box;
     `
 
     const printContainer = document.createElement("div")
@@ -442,19 +455,24 @@ export async function printPageAsPDF() {
       justify-content: center;
       align-items: flex-start;
       gap: 2rem;
-      max-width: 900px;
+      max-width: 1400px;
       margin: 0 auto;
+      padding-top: 2rem;
     `
 
+    const originalFrontSide = originalCard.querySelector('[data-card-side="front"]') as HTMLElement
     const frontCardWrapper = document.createElement("div")
     frontCardWrapper.style.cssText = `
-      width: 400px;
-      aspect-ratio: 2/3;
+      width: ${cardWidth}px;
+      height: ${cardHeight}px;
+      min-height: ${cardHeight}px;
+      max-height: ${cardHeight}px;
       position: relative;
+      flex-shrink: 0;
+      overflow: visible;
+      border-radius: 1.5rem;
     `
 
-    // Clone front side content
-    const originalFrontSide = originalCard.querySelector('[data-card-side="front"]') as HTMLElement
     if (originalFrontSide) {
       const frontClone = originalFrontSide.cloneNode(true) as HTMLElement
       frontClone.style.cssText = `
@@ -463,19 +481,35 @@ export async function printPageAsPDF() {
         transform: none !important;
         backface-visibility: visible !important;
         display: block !important;
+        width: 100%;
+        height: 100%;
+        overflow: visible !important;
       `
+
+      const allElements = frontClone.querySelectorAll("*")
+      allElements.forEach((el: Element) => {
+        const htmlEl = el as HTMLElement
+        htmlEl.style.visibility = "visible"
+        htmlEl.style.display = htmlEl.style.display === "none" ? "block" : htmlEl.style.display || "block"
+        htmlEl.style.opacity = "1"
+      })
+
       frontCardWrapper.appendChild(frontClone)
     }
 
+    const originalBackSide = originalCard.querySelector('[data-card-side="back"]') as HTMLElement
     const backCardWrapper = document.createElement("div")
     backCardWrapper.style.cssText = `
-      width: 400px;
-      aspect-ratio: 2/3;
+      width: ${cardWidth}px;
+      height: ${cardHeight}px;
+      min-height: ${cardHeight}px;
+      max-height: ${cardHeight}px;
       position: relative;
+      flex-shrink: 0;
+      overflow: visible;
+      border-radius: 1.5rem;
     `
 
-    // Clone back side content
-    const originalBackSide = originalCard.querySelector('[data-card-side="back"]') as HTMLElement
     if (originalBackSide) {
       const backClone = originalBackSide.cloneNode(true) as HTMLElement
       backClone.style.cssText = `
@@ -484,7 +518,19 @@ export async function printPageAsPDF() {
         transform: none !important;
         backface-visibility: visible !important;
         display: block !important;
+        width: 100%;
+        height: 100%;
+        overflow: visible !important;
       `
+
+      const allElements = backClone.querySelectorAll("*")
+      allElements.forEach((el: Element) => {
+        const htmlEl = el as HTMLElement
+        htmlEl.style.visibility = "visible"
+        htmlEl.style.display = htmlEl.style.display === "none" ? "block" : htmlEl.style.display || "block"
+        htmlEl.style.opacity = "1"
+      })
+
       backCardWrapper.appendChild(backClone)
     }
 
@@ -497,16 +543,81 @@ export async function printPageAsPDF() {
     printStyles.id = "print-styles-temp"
     printStyles.textContent = `
       @media print {
+        /* Hide everything except our print wrapper */
         body > *:not(#print-cards-wrapper) {
           display: none !important;
         }
+        
+        /* Show print wrapper with proper layout */
         #print-cards-wrapper {
           display: block !important;
           position: static !important;
+          background: white !important;
+          padding: 1cm !important;
+        }
+        
+        /* Ensure cards are centered and fit on page */
+        #print-cards-wrapper > div {
+          display: flex !important;
+          justify-content: center !important;
+          align-items: flex-start !important;
+          gap: 1.5cm !important;
+          page-break-inside: avoid !important;
+        }
+        
+        /* Remove all transforms and ensure full visibility */
+        #print-cards-wrapper *,
+        #print-cards-wrapper [data-card-side],
+        #print-cards-wrapper [data-card-side] * {
+          transform: none !important;
+          backface-visibility: visible !important;
+          -webkit-print-color-adjust: exact !important;
+          print-color-adjust: exact !important;
+          visibility: visible !important;
+          display: block !important;
+          overflow: visible !important;
+          opacity: 1 !important;
+        }
+        
+        /* Ensure grid layouts remain intact */
+        #print-cards-wrapper .grid {
+          display: grid !important;
+        }
+        
+        /* Ensure flex layouts remain intact */
+        #print-cards-wrapper .flex {
+          display: flex !important;
+        }
+        
+        /* Maintain inline elements */
+        #print-cards-wrapper .inline-flex {
+          display: inline-flex !important;
+        }
+        
+        /* Ensure proper height for card wrappers */
+        #print-cards-wrapper > div > div {
+          overflow: visible !important;
+          min-height: 100% !important;
+        }
+        
+        /* Page setup for landscape with sufficient margins */
+        @page {
+          size: landscape;
+          margin: 1cm;
+        }
+        
+        /* Reduce opacity of decorative patterns for cleaner print */
+        .bg-hatch,
+        .bg-crosshatch,
+        .bg-crosshatch-light,
+        .bg-crosshatch-dense {
+          opacity: 0.5 !important;
         }
       }
     `
     document.head.appendChild(printStyles)
+
+    await new Promise((resolve) => setTimeout(resolve, 150))
 
     // Trigger print dialog
     window.print()
@@ -517,6 +628,7 @@ export async function printPageAsPDF() {
       }
       printWrapper.remove()
       printStyles.remove()
+      console.log("[v0] Print cleanup complete")
     }, 100)
 
     console.log("[v0] Print dialog opened successfully")
@@ -524,5 +636,211 @@ export async function printPageAsPDF() {
   } catch (error) {
     console.error("[v0] Print dialog error:", error)
     throw new Error("Failed to open print dialog. Please try again.")
+  }
+}
+
+/**
+ * Downloads card as JPG with option for front, back, or both sides
+ */
+export async function downloadCardAsJPG(address?: string, side: "front" | "back" | "both" = "both") {
+  try {
+    console.log(`[v0] Downloading ${side} card as JPG...`)
+
+    const cardElement = document.querySelector("[data-pokemon-card]") as HTMLElement
+    if (!cardElement) {
+      throw new Error("Card element not found. Please ensure the card is fully loaded.")
+    }
+
+    const container = cardElement.querySelector("[data-card-container]") as HTMLElement
+    if (!container) {
+      throw new Error("Card container not found")
+    }
+
+    // Get card dimensions
+    const rect = container.getBoundingClientRect()
+    const width = Math.round(rect.width)
+    const height = Math.round(rect.height)
+
+    // Ensure consistent 2:3 aspect ratio
+    const aspectRatio = 2 / 3
+    const correctedWidth = width
+    const correctedHeight = Math.round(width / aspectRatio)
+
+    // 20% margin on each side
+    const marginPercent = 0.2
+    const marginX = Math.round(correctedWidth * marginPercent)
+    const marginY = Math.round(correctedHeight * marginPercent)
+
+    console.log(`[v0] Card dimensions: ${correctedWidth}x${correctedHeight}, margins: ${marginX}x${marginY}`)
+
+    // Helper function to completely strip all transforms from an element and ALL descendants
+    const stripAllTransforms = (element: HTMLElement) => {
+      // Reset this element's transforms
+      element.style.transform = "none"
+      element.style.webkitTransform = "none"
+      element.style.transformStyle = "flat"
+      element.style.webkitTransformStyle = "flat"
+      element.style.backfaceVisibility = "visible"
+      element.style.webkitBackfaceVisibility = "visible"
+      element.style.perspective = "none"
+      element.style.webkitPerspective = "none"
+
+      // Recursively strip all children
+      const children = element.querySelectorAll("*")
+      children.forEach((child) => {
+        const el = child as HTMLElement
+        if (el.style) {
+          el.style.transform = "none"
+          el.style.webkitTransform = "none"
+          el.style.transformStyle = "flat"
+          el.style.webkitTransformStyle = "flat"
+          el.style.backfaceVisibility = "visible"
+          el.style.webkitBackfaceVisibility = "visible"
+          el.style.perspective = "none"
+          el.style.webkitPerspective = "none"
+          el.style.overflowWrap = "anywhere"
+          el.style.wordBreak = "break-word"
+        }
+      })
+    }
+
+    const captureCardSide = async (sideType: "front" | "back"): Promise<HTMLCanvasElement> => {
+      const sideElement = container.querySelector(`[data-card-side="${sideType}"]`) as HTMLElement
+      if (!sideElement) {
+        throw new Error(`${sideType} side not found`)
+      }
+
+      // Clone the side element
+      const clone = sideElement.cloneNode(true) as HTMLElement
+
+      // Create a wrapper that matches the card's visual appearance
+      const wrapper = document.createElement("div")
+      wrapper.style.position = "fixed"
+      wrapper.style.left = "-9999px"
+      wrapper.style.top = "0"
+      wrapper.style.width = `${correctedWidth}px`
+      wrapper.style.height = `${correctedHeight}px`
+      wrapper.style.backgroundColor = "#f1f5f9"
+      wrapper.style.borderRadius = "24px"
+      wrapper.style.overflow = "hidden"
+
+      // Style the clone to match the original card appearance
+      clone.style.position = "relative"
+      clone.style.width = "100%"
+      clone.style.height = "100%"
+      clone.style.display = "flex"
+      clone.style.flexDirection = "column"
+      clone.style.backgroundColor = "#f1f5f9"
+      clone.style.border = "4px solid #0047bb"
+      clone.style.borderRadius = "24px"
+      clone.style.padding = "32px"
+      clone.style.boxSizing = "border-box"
+
+      // CRITICAL: Strip ALL transforms from clone and all descendants
+      stripAllTransforms(clone)
+
+      // Make all content visible
+      clone.style.visibility = "visible"
+      clone.style.opacity = "1"
+
+      const gridElements = clone.querySelectorAll(".grid")
+      gridElements.forEach((grid) => {
+        const el = grid as HTMLElement
+        el.style.display = "grid"
+        el.style.gridTemplateColumns = "repeat(2, minmax(0, 1fr))"
+        el.style.gap = "12px"
+      })
+
+      wrapper.appendChild(clone)
+      document.body.appendChild(wrapper)
+
+      await new Promise((resolve) => setTimeout(resolve, 100))
+
+      try {
+        const canvas = await html2canvas(wrapper, {
+          backgroundColor: "#f1f5f9",
+          scale: 3,
+          width: correctedWidth,
+          height: correctedHeight,
+          logging: false,
+          useCORS: true,
+          allowTaint: false,
+          removeContainer: false,
+        })
+        return canvas
+      } finally {
+        document.body.removeChild(wrapper)
+      }
+    }
+
+    const downloadBlob = (canvas: HTMLCanvasElement, filename: string) => {
+      canvas.toBlob(
+        (blob) => {
+          if (!blob) throw new Error("Failed to create image blob")
+          const url = URL.createObjectURL(blob)
+          const a = document.createElement("a")
+          a.href = url
+          a.download = filename
+          document.body.appendChild(a)
+          a.click()
+          document.body.removeChild(a)
+          URL.revokeObjectURL(url)
+        },
+        "image/jpeg",
+        0.95,
+      )
+    }
+
+    if (side === "both") {
+      // Both sides: front on left, back on right with gap
+      const gap = 40
+      const totalWidth = marginX + correctedWidth + gap + correctedWidth + marginX
+      const totalHeight = marginY + correctedHeight + marginY
+
+      const canvas = document.createElement("canvas")
+      canvas.width = totalWidth
+      canvas.height = totalHeight
+      const ctx = canvas.getContext("2d")
+      if (!ctx) throw new Error("Failed to create canvas context")
+
+      // Fill with consistent background
+      ctx.fillStyle = "#f1f5f9"
+      ctx.fillRect(0, 0, canvas.width, canvas.height)
+
+      // Capture and draw front (left)
+      const frontCanvas = await captureCardSide("front")
+      ctx.drawImage(frontCanvas, marginX, marginY, correctedWidth, correctedHeight)
+
+      // Capture and draw back (right)
+      const backCanvas = await captureCardSide("back")
+      ctx.drawImage(backCanvas, marginX + correctedWidth + gap, marginY, correctedWidth, correctedHeight)
+
+      downloadBlob(canvas, `base-wrapped-2025-${address?.slice(0, 8) || "card"}-both.jpg`)
+    } else {
+      // Single side with 20% margins
+      const totalWidth = marginX * 2 + correctedWidth
+      const totalHeight = marginY * 2 + correctedHeight
+
+      const canvas = document.createElement("canvas")
+      canvas.width = totalWidth
+      canvas.height = totalHeight
+      const ctx = canvas.getContext("2d")
+      if (!ctx) throw new Error("Failed to create canvas context")
+
+      // Fill with consistent background
+      ctx.fillStyle = "#f1f5f9"
+      ctx.fillRect(0, 0, canvas.width, canvas.height)
+
+      const sideCanvas = await captureCardSide(side)
+      ctx.drawImage(sideCanvas, marginX, marginY, correctedWidth, correctedHeight)
+
+      downloadBlob(canvas, `base-wrapped-2025-${address?.slice(0, 8) || "card"}-${side}.jpg`)
+    }
+
+    console.log("[v0] Download completed successfully")
+    return true
+  } catch (error) {
+    console.error("[v0] Download failed:", error)
+    throw error
   }
 }

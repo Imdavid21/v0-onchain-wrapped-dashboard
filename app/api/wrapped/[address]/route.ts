@@ -1,6 +1,5 @@
 import { type NextRequest, NextResponse } from "next/server"
 import { MoralisService } from "@/lib/api/moralis-service"
-import { computeWrappedAnalytics } from "@/lib/analytics/wrapped-analytics"
 import type { IBlockchainDataService } from "@/lib/api/data-service.interface"
 
 const CACHE_VALIDITY_HOURS = 24
@@ -70,26 +69,35 @@ export async function GET(request: NextRequest, { params }: { params: { address:
       const supabase = await getSupabaseClient()
       if (supabase) {
         try {
-          const { data: cachedData, error: cacheError } = await supabase
+          const { data: cachedResults, error: cacheError } = await supabase
             .from("wrapped_data_cache")
             .select("*")
             .eq("address", address.toLowerCase())
-            .maybeSingle()
 
-          if (cachedData && !cacheError && cachedData.data) {
-            const cacheAge = Date.now() - new Date(cachedData.updated_at).getTime()
-            const cacheValidMs = CACHE_VALIDITY_HOURS * 60 * 60 * 1000
+          if (!cacheError && cachedResults && cachedResults.length > 0) {
+            const cachedData = cachedResults[0]
 
-            const hasTransactions = cachedData.data?.transactions?.totalTransactions > 0
+            if (cachedData && cachedData.data) {
+              const cacheAge = Date.now() - new Date(cachedData.updated_at).getTime()
+              const cacheValidMs = CACHE_VALIDITY_HOURS * 60 * 60 * 1000
 
-            if (cacheAge < cacheValidMs && hasTransactions) {
-              console.log("[v0] [API] Returning valid cached data (age:", Math.floor(cacheAge / 1000 / 60), "minutes)")
-              return NextResponse.json(cachedData.data)
-            } else if (!hasTransactions) {
-              console.log("[v0] [API] Cached data is empty, fetching fresh data")
-            } else {
-              console.log("[v0] [API] Cached data expired, fetching fresh data")
+              const hasTransactions = cachedData.data?.transactions?.totalTransactions > 0
+
+              if (cacheAge < cacheValidMs && hasTransactions) {
+                console.log(
+                  "[v0] [API] Returning valid cached data (age:",
+                  Math.floor(cacheAge / 1000 / 60),
+                  "minutes)",
+                )
+                return NextResponse.json(cachedData.data)
+              } else if (!hasTransactions) {
+                console.log("[v0] [API] Cached data is empty, fetching fresh data")
+              } else {
+                console.log("[v0] [API] Cached data expired, fetching fresh data")
+              }
             }
+          } else if (cacheError) {
+            console.warn("[v0] [API] Cache query error (ignoring):", cacheError.message)
           } else {
             console.log("[v0] [API] No cached data found, fetching fresh data")
           }
@@ -188,7 +196,16 @@ export async function GET(request: NextRequest, { params }: { params: { address:
 
     // Process raw data through analytics engine
     console.log("[v0] [API] Processing analytics...")
-    const analyticsData = await computeWrappedAnalytics(rawData)
+    const analyticsEngine = new (await import("@/lib/analytics/wrapped-analytics")).WrappedAnalytics()
+    const analyticsData = await analyticsEngine.computeWrapped(
+      address,
+      transactions,
+      tokenTransfers,
+      nftTransfers,
+      nftBalances,
+      tokenBalances,
+      timeRange,
+    )
     console.log("[v0] [API] Analytics computed successfully")
 
     const supabase = await getSupabaseClient()
