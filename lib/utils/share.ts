@@ -2,92 +2,6 @@ import type { WrappedData } from "@/types/onchain-wrapped"
 import html2canvas from "html2canvas"
 
 /**
- * Converts oklch() and oklab() CSS color values to hex colors that html2canvas can parse
- */
-function convertColorToHex(colorValue: string): string {
-  const colorMap: Record<string, string> = {
-    "oklch(1 0 0)": "#ffffff",
-    "oklch(0.145 0 0)": "#252525",
-    "oklch(0.985 0 0)": "#fafafa",
-    "oklch(0.205 0 0)": "#343434",
-    "oklch(0.97 0 0)": "#f7f7f7",
-    "oklch(0.556 0 0)": "#8e8e8e",
-    "oklch(0.922 0 0)": "#ebebeb",
-    "oklch(0.708 0 0)": "#b5b5b5",
-    "oklch(0.269 0 0)": "#454545",
-    "oklch(0.439 0 0)": "#707070",
-    "oklab(1 0 0)": "#ffffff",
-    "oklab(0.145 0 0)": "#252525",
-    "oklab(0.985 0 0)": "#fafafa",
-    "oklab(0.205 0 0)": "#343434",
-    "oklab(0.97 0 0)": "#f7f7f7",
-    "oklab(0.556 0 0)": "#8e8e8e",
-    "oklab(0.922 0 0)": "#ebebeb",
-    "oklab(0.708 0 0)": "#b5b5b5",
-    "oklab(0.269 0 0)": "#454545",
-    "oklab(0.439 0 0)": "#707070",
-  }
-
-  const normalized = colorValue.trim().replace(/\s+/g, " ")
-  if (colorMap[normalized]) {
-    return colorMap[normalized]
-  }
-
-  const match = normalized.match(/ok(?:lch|lab)$$([\d.]+)\s*,\s*[\d.]+\s*,\s*[\d.]+\s*$$/)
-  if (match) {
-    const lightness = Number.parseFloat(match[1])
-    const value = Math.round(lightness * 255)
-    return `#${value.toString(16).padStart(2, "0").repeat(3)}`
-  }
-
-  return colorValue
-}
-
-/**
- * Recursively converts all oklch/oklab colors in an element and its children to hex
- */
-function convertColorsInElement(element: HTMLElement) {
-  const computedStyle = window.getComputedStyle(element)
-
-  const propertiesToConvert = [
-    "backgroundColor",
-    "color",
-    "borderColor",
-    "borderTopColor",
-    "borderRightColor",
-    "borderBottomColor",
-    "borderLeftColor",
-    "fill",
-    "stroke",
-  ]
-
-  propertiesToConvert.forEach((prop) => {
-    const value = computedStyle[prop as any]
-    if (value && (value.includes("oklch") || value.includes("oklab"))) {
-      const converted = convertColorToHex(value)
-      ;(element.style as any)[prop] = converted
-    }
-  })
-
-  if (element.tagName.toLowerCase() === "svg" || element.tagName.toLowerCase() === "path") {
-    const fill = element.getAttribute("fill")
-    if (fill && (fill.includes("oklch") || fill.includes("oklab"))) {
-      element.setAttribute("fill", convertColorToHex(fill))
-    }
-    const stroke = element.getAttribute("stroke")
-    if (stroke && (stroke.includes("oklch") || stroke.includes("oklab"))) {
-      element.setAttribute("stroke", convertColorToHex(stroke))
-    }
-  }
-
-  Array.from(element.children).forEach((child) => {
-    if (child instanceof HTMLElement || child instanceof SVGElement) {
-      convertColorsInElement(child as HTMLElement)
-    }
-  })
-}
-
-/**
  * Converts the wrapped card DOM element into a high-quality image
  */
 export async function generateWrappedCardImage(cardElement: HTMLElement, format: "jpg" | "png" = "jpg"): Promise<Blob> {
@@ -127,9 +41,6 @@ export async function generateWrappedCardImage(cardElement: HTMLElement, format:
   document.body.appendChild(clone)
 
   try {
-    console.log("[v0] Converting colors...")
-    convertColorsInElement(clone)
-
     console.log("[v0] Capturing with html2canvas...")
     const canvas = await html2canvas(clone, {
       scale: 2,
@@ -138,7 +49,7 @@ export async function generateWrappedCardImage(cardElement: HTMLElement, format:
       backgroundColor: "#f9f8f4",
       logging: false,
       useCORS: true,
-      allowTaint: true,
+      allowTaint: false,
       imageTimeout: 15000,
       onclone: (clonedDoc) => {
         const clonedElement = clonedDoc.querySelector("[data-pokemon-card]") as HTMLElement
@@ -203,9 +114,6 @@ export async function downloadWrappedCard(address?: string, format: "jpg" | "png
   } catch (error) {
     console.error("[v0] Download failed:", error)
     if (error instanceof Error) {
-      if (error.message.includes("oklab") || error.message.includes("oklch")) {
-        throw new Error("Color format issue detected. Please try refreshing the page.")
-      }
       throw new Error(`Failed to save image: ${error.message}`)
     }
     throw new Error("Failed to save image. Please try again or contact support.")
