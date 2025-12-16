@@ -23,7 +23,7 @@ export class GoldRushDataService implements IBlockchainDataService {
     const apiKey = process.env.GOLDRUSH_API_KEY
     if (!apiKey || apiKey === "") {
       console.warn("[v0] GOLDRUSH_API_KEY not configured, using mock data")
-      this.apiKey = "demo-key"
+      this.apiKey = ""
     } else {
       console.log("[v0] GoldRush API key found, using real API")
       this.apiKey = apiKey
@@ -45,13 +45,10 @@ export class GoldRushDataService implements IBlockchainDataService {
     return response.json()
   }
 
-  async getTransactions(
-    address: string,
-    timeRange: TimeRange,
-  ): Promise<WalletTransaction[]> {
+  async getTransactions(address: string, timeRange: TimeRange): Promise<WalletTransaction[]> {
     try {
       // Return mock data if no API key
-      if (this.apiKey === "demo-key") {
+      if (this.apiKey === "") {
         return this.getMockTransactions(address)
       }
 
@@ -75,7 +72,9 @@ export class GoldRushDataService implements IBlockchainDataService {
             transactionType = "swap"
             // Try to extract swap value from decoded params
             if (decoded.params) {
-              const amountInParam = decoded.params.find((p: any) => p.name?.toLowerCase().includes("amountin") || p.name?.toLowerCase().includes("amount"))
+              const amountInParam = decoded.params.find(
+                (p: any) => p.name?.toLowerCase().includes("amountin") || p.name?.toLowerCase().includes("amount"),
+              )
               if (amountInParam?.value) {
                 // This is a rough approximation - in a real implementation you'd need token prices
                 // For now, we'll use a placeholder value
@@ -97,18 +96,18 @@ export class GoldRushDataService implements IBlockchainDataService {
 
         // Check log events for additional categorization
         if (logEvents.length > 0) {
-          const hasNFTTransfer = logEvents.some((log: any) =>
-            log.decoded?.name === "Transfer" &&
-            (log.sender_address?.toLowerCase() === "0x0000000000000000000000000000000000000000" ||
-             log.sender_address === tx.from_address)
+          const hasNFTTransfer = logEvents.some(
+            (log: any) =>
+              log.decoded?.name === "Transfer" &&
+              (log.sender_address?.toLowerCase() === "0x0000000000000000000000000000000000000000" ||
+                log.sender_address === tx.from_address),
           )
           if (hasNFTTransfer) {
             transactionType = "nft_transfer"
           }
 
-          const hasTokenTransfer = logEvents.some((log: any) =>
-            log.decoded?.name === "Transfer" &&
-            log.sender_contract_ticker_symbol
+          const hasTokenTransfer = logEvents.some(
+            (log: any) => log.decoded?.name === "Transfer" && log.sender_contract_ticker_symbol,
           )
           if (hasTokenTransfer && transactionType === "transfer") {
             transactionType = "token_transfer"
@@ -140,7 +139,7 @@ export class GoldRushDataService implements IBlockchainDataService {
 
   async getTokenBalances(address: string): Promise<TokenBalance[]> {
     try {
-      if (this.apiKey === "demo-key") {
+      if (this.apiKey === "") {
         return this.getMockTokenBalances()
       }
 
@@ -165,7 +164,7 @@ export class GoldRushDataService implements IBlockchainDataService {
 
   async getTokenTransfers(address: string, timeRange: TimeRange): Promise<TokenTransfer[]> {
     try {
-      if (this.apiKey === "demo-key") {
+      if (this.apiKey === "") {
         console.log("[GoldRush] Demo mode, returning empty token transfers")
         return []
       }
@@ -200,7 +199,7 @@ export class GoldRushDataService implements IBlockchainDataService {
 
   async getNFTBalances(address: string): Promise<NFTBalance[]> {
     try {
-      if (this.apiKey === "demo-key") {
+      if (this.apiKey === "") {
         return this.getMockNFTBalances()
       }
 
@@ -214,7 +213,7 @@ export class GoldRushDataService implements IBlockchainDataService {
 
   async getNFTTransfers(address: string, timeRange: TimeRange): Promise<NFTTransfer[]> {
     try {
-      if (this.apiKey === "demo-key") {
+      if (this.apiKey === "") {
         console.log("[GoldRush] Demo mode, returning empty NFT transfers")
         return []
       }
