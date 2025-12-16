@@ -4,7 +4,7 @@ import { useState } from "react"
 import type { WrappedData } from "@/types/onchain-wrapped"
 import { Button } from "@/components/ui/button"
 import { Share2, Check, Download } from "lucide-react"
-import { shareToTwitter, shareToFarcaster, shareToBaseApp, copyDeepLink, downloadWrappedCard } from "@/lib/utils/share"
+import { shareToTwitter, shareToFarcaster, shareToBaseApp, copyDeepLink, printPageAsPDF } from "@/lib/utils/share"
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from "@/components/ui/dropdown-menu"
 
 interface FooterCardProps {
@@ -65,12 +65,12 @@ export function FooterCard({ data, address }: FooterCardProps) {
     setIsDownloading(true)
     setDownloadError(null)
     try {
-      console.log("[v0] Save image button clicked")
-      await downloadWrappedCard(address, "jpg")
-      console.log("[v0] Download completed successfully")
+      console.log("[v0] Save image button clicked - opening print dialog")
+      await printPageAsPDF()
+      console.log("[v0] Print dialog opened successfully")
     } catch (error) {
       console.error("[v0] Save image error:", error)
-      const errorMessage = error instanceof Error ? error.message : "Failed to save image. Please try again."
+      const errorMessage = error instanceof Error ? error.message : "Failed to open print dialog. Please try again."
       setDownloadError(errorMessage)
 
       setTimeout(() => setDownloadError(null), 5000)
@@ -80,7 +80,11 @@ export function FooterCard({ data, address }: FooterCardProps) {
   }
 
   return (
-    <div className="blueprint-card p-8 animate-blueprint-fade relative" style={{ animationDelay: "700ms" }}>
+    <div
+      data-share-results
+      className="blueprint-card p-8 animate-blueprint-fade relative"
+      style={{ animationDelay: "700ms" }}
+    >
       <div className="text-center space-y-6">
         <div className="flex items-center gap-4 justify-center">
           <div className="h-px w-16 bg-foreground" />

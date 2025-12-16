@@ -246,26 +246,6 @@ const GOLDRUSH_API_KEY = process.env.GOLDRUSH_API_KEY;
 // - GET /v1/chains/{chain_id}/token/{contract_address}/nft_metadata/{token_id}/
 ```
 
-#### Option 3: Moralis API
-```typescript
-const MORALIS_API_KEY = process.env.MORALIS_API_KEY;
-
-// Endpoints:
-// - Moralis.EvmApi.transaction.getWalletTransactions()
-// - Moralis.EvmApi.token.getWalletTokenBalances()
-// - Moralis.EvmApi.nft.getWalletNFTs()
-```
-
-#### Option 4: Zerion API
-```typescript
-const ZERION_API_KEY = process.env.ZERION_API_KEY;
-
-// REST API for wallet portfolio, transactions, PnL
-// - GET /wallets/{address}/portfolio
-// - GET /wallets/{address}/transactions
-// - GET /wallets/{address}/pnl
-```
-
 ### Custom Hooks Architecture
 ```typescript
 // hooks/useOnchainWrapped.ts
@@ -1133,13 +1113,12 @@ NEXT_PUBLIC_CHAIN_ID=8453
 ALCHEMY_API_KEY=your_alchemy_key  # Recommended
 # OR
 GOLDRUSH_API_KEY=your_goldrush_key
-# OR
-MORALIS_API_KEY=your_moralis_key
-# OR
-ZERION_API_KEY=your_zerion_key
 
 # Optional
 NEXT_PUBLIC_WALLET_CONNECT_PROJECT_ID=your_wc_project_id
+NEXT_PUBLIC_SUPABASE_URL=your_supabase_url
+NEXT_PUBLIC_SUPABASE_ANON_KEY=your_anon_key
+SUPABASE_SERVICE_ROLE_KEY=your_service_role_key
 ```
 
 ### Technical Constraints

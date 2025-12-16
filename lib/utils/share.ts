@@ -13,44 +13,65 @@ export async function generateWrappedCardImage(cardElement: HTMLElement, format:
   clone.style.top = "0"
   clone.style.transform = "none"
   clone.style.perspective = "none"
+  clone.style.margin = "0"
+  clone.style.padding = "0"
 
-  const width = 500
-  const height = 750
-  clone.style.width = `${width}px`
-  clone.style.height = `${height}px`
-  clone.style.maxWidth = `${width}px`
-  clone.style.maxHeight = `${height}px`
+  const cardContainer = cardElement.querySelector("[data-card-container]") as HTMLElement
+  if (!cardContainer) {
+    console.error("[v0] Card container not found")
+    throw new Error("Card container structure mismatch")
+  }
 
-  const cardContainer = clone.querySelector('[class*="aspect-[2/3]"]') as HTMLElement
-  if (cardContainer) {
-    cardContainer.style.transform = "none"
-    cardContainer.style.transformStyle = "flat"
+  const rect = cardContainer.getBoundingClientRect()
+  const exactWidth = Math.round(rect.width)
+  const exactHeight = Math.round(rect.height)
 
-    const backSide = cardContainer.querySelector('[data-card-side="back"]') as HTMLElement
-    if (backSide) {
-      backSide.style.display = "none"
-    }
+  console.log("[v0] Card dimensions:", { width: exactWidth, height: exactHeight })
 
-    const frontSide = cardContainer.querySelector('[data-card-side="front"]') as HTMLElement
-    if (frontSide) {
-      frontSide.style.transform = "none"
-      frontSide.style.position = "relative"
-    }
+  clone.style.width = `${exactWidth}px`
+  clone.style.height = `${exactHeight}px`
+  clone.style.maxWidth = "none"
+  clone.style.maxHeight = "none"
+
+  const clonedContainer = clone.querySelector("[data-card-container]") as HTMLElement
+  if (!clonedContainer) {
+    console.error("[v0] Cloned card container not found")
+    throw new Error("Card container structure mismatch")
+  }
+
+  clonedContainer.style.transform = "none"
+  clonedContainer.style.transformStyle = "flat"
+  clonedContainer.style.width = `${exactWidth}px`
+  clonedContainer.style.height = `${exactHeight}px`
+
+  const backSide = clonedContainer.querySelector('[data-card-side="back"]') as HTMLElement
+  const frontSide = clonedContainer.querySelector('[data-card-side="front"]') as HTMLElement
+
+  // Always hide back, always show front
+  if (backSide) backSide.style.display = "none"
+  if (frontSide) {
+    frontSide.style.transform = "none"
+    frontSide.style.backfaceVisibility = "visible"
+    frontSide.style.position = "relative"
+    frontSide.style.display = "block"
   }
 
   document.body.appendChild(clone)
 
   try {
-    console.log("[v0] Capturing with html2canvas...")
-    const canvas = await html2canvas(clone, {
-      scale: 2,
-      width: width,
-      height: height,
-      backgroundColor: "#f9f8f4",
+    console.log("[v0] Capturing front card with html2canvas...", { width: exactWidth, height: exactHeight })
+
+    const canvas = await html2canvas(clonedContainer, {
+      scale: 3, // High quality
+      width: exactWidth,
+      height: exactHeight,
+      backgroundColor: "#f1f5f9", // Match the card background
       logging: false,
       useCORS: true,
       allowTaint: false,
       imageTimeout: 15000,
+      windowWidth: exactWidth,
+      windowHeight: exactHeight,
       onclone: (clonedDoc) => {
         const clonedElement = clonedDoc.querySelector("[data-pokemon-card]") as HTMLElement
         if (clonedElement) {
@@ -59,7 +80,9 @@ export async function generateWrappedCardImage(cardElement: HTMLElement, format:
       },
     })
 
+    console.log("[v0] Canvas dimensions:", { width: canvas.width, height: canvas.height })
     console.log("[v0] Converting canvas to blob...")
+
     return new Promise((resolve, reject) => {
       canvas.toBlob(
         (blob) => {
@@ -149,7 +172,7 @@ export async function shareToTwitter(data: WrappedData, address?: string) {
  */
 export async function shareToFarcaster(data: WrappedData, address?: string) {
   const shareText =
-    `Just got my Base Onchain Wrapped for 2025! 🎯\n\n` +
+    `Just got my Base Onchain Wrapped 2025! 🎯\n\n` +
     `Score: ${data.summary?.chainScore || 0}/100 | ` +
     `${data.transactions?.totalTransactions || 0} txs | ` +
     `${data.summary?.totalDaysActive || 0} active days\n\n` +
@@ -301,4 +324,205 @@ Generated: ${new Date().toLocaleDateString()}
   a.click()
   document.body.removeChild(a)
   URL.revokeObjectURL(url)
+}
+
+/**
+ * Captures the entire page as a screenshot
+ */
+export async function generateFullPageScreenshot(format: "jpg" | "png" = "jpg"): Promise<Blob> {
+  console.log("[v0] Starting full page screenshot...")
+
+  // Find the main content container
+  const mainContainer = document.querySelector("main") || document.body
+
+  console.log("[v0] Capturing full page with html2canvas...")
+
+  try {
+    const canvas = await html2canvas(mainContainer as HTMLElement, {
+      scale: 2, // High quality
+      useCORS: true,
+      allowTaint: false,
+      backgroundColor: "#ffffff",
+      logging: false,
+      imageTimeout: 15000,
+      windowWidth: mainContainer.scrollWidth,
+      windowHeight: mainContainer.scrollHeight,
+      scrollY: -window.scrollY,
+      scrollX: -window.scrollX,
+    })
+
+    console.log("[v0] Canvas dimensions:", { width: canvas.width, height: canvas.height })
+    console.log("[v0] Converting canvas to blob...")
+
+    return new Promise((resolve, reject) => {
+      canvas.toBlob(
+        (blob) => {
+          if (blob) {
+            console.log("[v0] Screenshot generated successfully:", blob.size, "bytes")
+            resolve(blob)
+          } else {
+            reject(new Error("Failed to generate screenshot blob"))
+          }
+        },
+        format === "png" ? "image/png" : "image/jpeg",
+        0.95,
+      )
+    })
+  } catch (error) {
+    console.error("[v0] Error generating screenshot:", error)
+    throw error
+  }
+}
+
+/**
+ * Downloads the full page as a screenshot
+ */
+export async function downloadFullPageScreenshot(address?: string, format: "jpg" | "png" = "jpg") {
+  try {
+    console.log("[v0] Initiating full page download...")
+
+    const blob = await generateFullPageScreenshot(format)
+
+    const url = URL.createObjectURL(blob)
+    const a = document.createElement("a")
+    a.href = url
+    a.download = `base-wrapped-2025-${address?.slice(0, 8) || "screenshot"}.${format}`
+    document.body.appendChild(a)
+    a.click()
+    document.body.removeChild(a)
+    URL.revokeObjectURL(url)
+
+    console.log("[v0] Download initiated successfully")
+    return true
+  } catch (error) {
+    console.error("[v0] Download failed:", error)
+    if (error instanceof Error) {
+      throw new Error(`Failed to save image: ${error.message}`)
+    }
+    throw new Error("Failed to save image. Please try again or contact support.")
+  }
+}
+
+/**
+ * Opens the browser's print dialog to save the page as PDF
+ * Displays both front and back cards side by side
+ */
+export async function printPageAsPDF() {
+  console.log("[v0] Opening print dialog for PDF generation with both card sides...")
+
+  try {
+    const shareResultsSection = document.querySelector("[data-share-results]") as HTMLElement
+    if (shareResultsSection) {
+      shareResultsSection.style.display = "none"
+    }
+
+    const originalCard = document.querySelector("[data-pokemon-card]") as HTMLElement
+
+    if (!originalCard) {
+      console.error("[v0] Card element not found")
+      throw new Error("Card element not found")
+    }
+
+    const printWrapper = document.createElement("div")
+    printWrapper.id = "print-cards-wrapper"
+    printWrapper.style.cssText = `
+      display: none;
+      position: fixed;
+      left: 0;
+      top: 0;
+      width: 100%;
+      padding: 2rem;
+      background: white;
+      z-index: 9999;
+    `
+
+    const printContainer = document.createElement("div")
+    printContainer.style.cssText = `
+      display: flex;
+      justify-content: center;
+      align-items: flex-start;
+      gap: 2rem;
+      max-width: 900px;
+      margin: 0 auto;
+    `
+
+    const frontCardWrapper = document.createElement("div")
+    frontCardWrapper.style.cssText = `
+      width: 400px;
+      aspect-ratio: 2/3;
+      position: relative;
+    `
+
+    // Clone front side content
+    const originalFrontSide = originalCard.querySelector('[data-card-side="front"]') as HTMLElement
+    if (originalFrontSide) {
+      const frontClone = originalFrontSide.cloneNode(true) as HTMLElement
+      frontClone.style.cssText = `
+        position: absolute;
+        inset: 0;
+        transform: none !important;
+        backface-visibility: visible !important;
+        display: block !important;
+      `
+      frontCardWrapper.appendChild(frontClone)
+    }
+
+    const backCardWrapper = document.createElement("div")
+    backCardWrapper.style.cssText = `
+      width: 400px;
+      aspect-ratio: 2/3;
+      position: relative;
+    `
+
+    // Clone back side content
+    const originalBackSide = originalCard.querySelector('[data-card-side="back"]') as HTMLElement
+    if (originalBackSide) {
+      const backClone = originalBackSide.cloneNode(true) as HTMLElement
+      backClone.style.cssText = `
+        position: absolute;
+        inset: 0;
+        transform: none !important;
+        backface-visibility: visible !important;
+        display: block !important;
+      `
+      backCardWrapper.appendChild(backClone)
+    }
+
+    printContainer.appendChild(frontCardWrapper)
+    printContainer.appendChild(backCardWrapper)
+    printWrapper.appendChild(printContainer)
+    document.body.appendChild(printWrapper)
+
+    const printStyles = document.createElement("style")
+    printStyles.id = "print-styles-temp"
+    printStyles.textContent = `
+      @media print {
+        body > *:not(#print-cards-wrapper) {
+          display: none !important;
+        }
+        #print-cards-wrapper {
+          display: block !important;
+          position: static !important;
+        }
+      }
+    `
+    document.head.appendChild(printStyles)
+
+    // Trigger print dialog
+    window.print()
+
+    setTimeout(() => {
+      if (shareResultsSection) {
+        shareResultsSection.style.display = ""
+      }
+      printWrapper.remove()
+      printStyles.remove()
+    }, 100)
+
+    console.log("[v0] Print dialog opened successfully")
+    return true
+  } catch (error) {
+    console.error("[v0] Print dialog error:", error)
+    throw new Error("Failed to open print dialog. Please try again.")
+  }
 }

@@ -16,16 +16,6 @@ You need to select one blockchain data provider and configure it with an API key
 - **Setup**: Get API key from [GoldRush Dashboard](https://goldrush.dev/)
 - **Env Var**: `GOLDRUSH_API_KEY=your_key_here`
 
-#### Option C: Moralis
-- **Pros**: Easy to use, good NFT support
-- **Setup**: Get API key from [Moralis Dashboard](https://moralis.io/)
-- **Env Var**: `MORALIS_API_KEY=your_key_here`
-
-#### Option D: Zerion
-- **Pros**: Portfolio and PnL features built-in
-- **Setup**: Get API key from [Zerion API](https://zerion.io/api)
-- **Env Var**: `ZERION_API_KEY=your_key_here`
-
 ### 2. Required Environment Variables
 
 Add these to your Vercel project or `.env.local`:
@@ -39,13 +29,14 @@ NEXT_PUBLIC_CHAIN_ID=8453
 ALCHEMY_API_KEY=your_key  # Recommended
 # OR
 GOLDRUSH_API_KEY=your_key
-# OR
-MORALIS_API_KEY=your_key
-# OR
-ZERION_API_KEY=your_key
 
 # Optional
 NEXT_PUBLIC_WALLET_CONNECT_PROJECT_ID=your_wc_id
+
+# Supabase (Optional - for caching)
+NEXT_PUBLIC_SUPABASE_URL=your_supabase_url
+NEXT_PUBLIC_SUPABASE_ANON_KEY=your_anon_key
+SUPABASE_SERVICE_ROLE_KEY=your_service_role_key
 ```
 
 ### 3. Implementation Steps
@@ -53,14 +44,14 @@ NEXT_PUBLIC_WALLET_CONNECT_PROJECT_ID=your_wc_id
 The skeleton code has been provided. Here's what needs to be completed:
 
 #### Phase 1: Data Layer (Priority 1)
-1. **Complete one data service implementation** (start with Alchemy)
+1. **Complete Alchemy data service implementation** (Recommended)
    - Files: `lib/api/alchemy-service.ts`
    - Implement all interface methods
    - Transform API responses to internal types
    - Add error handling and retry logic
    - **Note**: API keys are server-side only and accessed via API routes
 
-2. **Complete one data service implementation** (start with GoldRush)
+2. **Complete GoldRush data service implementation** (Alternative)
    - Files: `lib/api/goldrush-service.ts`
    - Implement all interface methods
    - Transform API responses to internal types
@@ -118,7 +109,7 @@ npm run build
 ### 6. Common Issues
 
 **Issue: "No blockchain data service configured"**
-- Solution: Add ALCHEMY_API_KEY to environment variables (server-side only, without NEXT_PUBLIC_ prefix)
+- Solution: Add ALCHEMY_API_KEY or GOLDRUSH_API_KEY to environment variables (server-side only, without NEXT_PUBLIC_ prefix)
 
 **Issue: API rate limits**
 - Solution: Implement caching layer (see spec section 6)
@@ -132,7 +123,7 @@ npm run build
 ### 7. Next Steps
 
 After basic implementation:
-- Add caching with Redis/Vercel KV
+- Add caching with Supabase or Redis/Vercel KV
 - Implement share to social media
 - Add multi-chain support
 - Create comparison features
@@ -154,9 +145,7 @@ lib/
 ├── api/                         # Data fetching layer
 │   ├── data-service.interface.ts
 │   ├── alchemy-service.ts       # ✅ Complete (primary)
-│   ├── goldrush-service.ts      # ✅ Complete (alternative)
-│   ├── moralis-service.ts       # ⚠️ Needs implementation
-│   └── zerion-service.ts        # ⚠️ Needs implementation
+│   └── goldrush-service.ts      # ✅ Complete (alternative)
 └── analytics/
     └── wrapped-analytics.ts     # ✅ Complete
 
@@ -170,4 +159,4 @@ For questions or issues:
 - Review the main spec: `docs/ONCHAIN_WRAPPED_SPEC.md`
 - Check OnchainKit docs: https://docs.base.org/onchainkit
 - Check Alchemy docs: https://docs.alchemy.com/
-- Review data provider docs (Alchemy/GoldRush/Moralis/Zerion)
+- Check GoldRush docs: https://goldrush.dev/
