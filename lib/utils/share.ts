@@ -185,13 +185,31 @@ export function generateDeepLink(address: string): string {
  */
 export async function shareToTwitter(data: WrappedData, address?: string) {
   const shareText =
-    `Just got my Base Onchain Wrapped for 2025! 🎯\n\n` +
-    `📊 Score: ${data.summary?.chainScore || 0}/100\n` +
-    `💰 ${data.transactions?.totalTransactions || 0} transactions\n` +
-    `🔥 ${data.summary?.totalDaysActive || 0} active days\n\n` +
-    `Get yours too 👇\n` +
-    `${generateDeepLink(address || data.walletAddress)}`
+    `This is my 2025 Onchain Wrapped on Base.\n` +
+    `Real onchain activity, distilled into one score.\n\n` +
+    `Generate yours: ${generateDeepLink(address || data.walletAddress)}`
 
+  try {
+    // Generate and download the front card image first
+    const cardElement = document.querySelector("[data-pokemon-card]") as HTMLElement
+    if (cardElement) {
+      const imageBlob = await generateWrappedCardImage(cardElement, "jpg")
+      const file = new File([imageBlob], `base-wrapped-2025-${address?.slice(0, 8)}-front.jpg`, { type: "image/jpeg" })
+
+      // Check if Web Share API is available with file support
+      if (navigator.share && navigator.canShare?.({ files: [file] })) {
+        await navigator.share({
+          text: shareText,
+          files: [file],
+        })
+        return
+      }
+    }
+  } catch (error) {
+    console.error("[v0] Failed to attach image, falling back to text-only share:", error)
+  }
+
+  // Fallback to text-only share
   const twitterUrl = `https://twitter.com/intent/tweet?text=${encodeURIComponent(shareText)}`
   window.open(twitterUrl, "_blank", "width=550,height=420")
 }
@@ -201,26 +219,66 @@ export async function shareToTwitter(data: WrappedData, address?: string) {
  */
 export async function shareToFarcaster(data: WrappedData, address?: string) {
   const shareText =
-    `Just got my Base Onchain Wrapped 2025! 🎯\n\n` +
-    `Score: ${data.summary?.chainScore || 0}/100 | ` +
-    `${data.transactions?.totalTransactions || 0} txs | ` +
-    `${data.summary?.totalDaysActive || 0} active days\n\n` +
-    `Get yours: ${generateDeepLink(address || data.walletAddress)}`
+    `My 2025 Onchain Wrapped on Base is out.\n` +
+    `Consistency, activity, and real usage in one card.\n\n` +
+    `basedcard.luno.social`
 
+  try {
+    // Generate and download the front card image first
+    const cardElement = document.querySelector("[data-pokemon-card]") as HTMLElement
+    if (cardElement) {
+      const imageBlob = await generateWrappedCardImage(cardElement, "jpg")
+      const file = new File([imageBlob], `base-wrapped-2025-${address?.slice(0, 8)}-front.jpg`, { type: "image/jpeg" })
+
+      // Check if Web Share API is available with file support
+      if (navigator.share && navigator.canShare?.({ files: [file] })) {
+        await navigator.share({
+          text: shareText,
+          files: [file],
+        })
+        return
+      }
+    }
+  } catch (error) {
+    console.error("[v0] Failed to attach image, falling back to text-only share:", error)
+  }
+
+  // Fallback to text-only share
   const warpcastUrl = `https://warpcast.com/~/compose?text=${encodeURIComponent(shareText)}`
   window.open(warpcastUrl, "_blank", "width=550,height=600")
 }
 
 /**
- * Shares the wrapped card to Base App
+ * Shares the wrapped card to Base App with image
  */
 export async function shareToBaseApp(data: WrappedData, address?: string) {
   const shareText =
-    `My Base Onchain Wrapped 2025 🎯\n\n` +
-    `Chain Score: ${data.summary?.chainScore || 0}/100\n` +
-    `${data.transactions?.totalTransactions || 0} transactions on Base\n\n` +
+    `I just generated my 2025 Onchain Wrapped on Base.\n\n` +
+    `It summarizes how consistently and meaningfully I used the network over the past year, using a single Onchain Score designed to surface real usage patterns.\n\n` +
+    `You can generate yours here:\n` +
     `${generateDeepLink(address || data.walletAddress)}`
 
+  try {
+    // Generate and download the front card image first
+    const cardElement = document.querySelector("[data-pokemon-card]") as HTMLElement
+    if (cardElement) {
+      const imageBlob = await generateWrappedCardImage(cardElement, "jpg")
+      const file = new File([imageBlob], `base-wrapped-2025-${address?.slice(0, 8)}-front.jpg`, { type: "image/jpeg" })
+
+      // Check if Web Share API is available with file support
+      if (navigator.share && navigator.canShare?.({ files: [file] })) {
+        await navigator.share({
+          text: shareText,
+          files: [file],
+        })
+        return
+      }
+    }
+  } catch (error) {
+    console.error("[v0] Failed to attach image, falling back to text-only share:", error)
+  }
+
+  // Fallback to text-only share
   const baseAppUrl = `https://base.org/share?text=${encodeURIComponent(shareText)}`
   window.open(baseAppUrl, "_blank")
 }

@@ -18,9 +18,33 @@ const _jetbrainsMono = JetBrains_Mono({
 })
 
 export const metadata: Metadata = {
-  title: "Onchain Wrapped 2025 | Your Year on Base",
-  description: "Discover your onchain journey on Base - transactions, tokens, NFTs, and more",
+  title: "2025 Onchain Wrapped on Base | Your Onchain Score and Activity Summary",
+  description:
+    "View your 2025 Onchain Wrapped on Base. See your Onchain Score, activity consistency, transaction patterns, and real network participation.",
   generator: "v0.app",
+  metadataBase: new URL("https://basedcard.luno.social"),
+  openGraph: {
+    title: "2025 Onchain Wrapped | Your Year on Base",
+    description:
+      "Your onchain activity, distilled into a single score. See how consistently and meaningfully you used Base in 2025.",
+    type: "website",
+    url: "https://basedcard.luno.social",
+    siteName: "2025 Onchain Wrapped",
+    images: [
+      {
+        url: "/og-image.jpg",
+        width: 1200,
+        height: 630,
+        alt: "2025 Onchain Wrapped card showing wallet activity summary and Onchain Score on Base",
+      },
+    ],
+  },
+  twitter: {
+    card: "summary_large_image",
+    title: "My 2025 Onchain Wrapped on Base",
+    description: "This is what my year on Base actually looked like. Real activity, real usage, one score.",
+    images: ["/og-image.jpg"],
+  },
   icons: {
     icon: [
       {
