@@ -61,11 +61,18 @@ export class MoralisService implements IBlockchainDataService {
       const allTransactions: WalletTransaction[] = []
       let cursor: string | undefined
       const limit = 100 // Moralis max per request
-      const maxTransactions = 10000 // Fetch up to 10,000 transactions for comprehensive analysis
+      const maxTransactions = 2000 // Fetch up to 2000 transactions to prevent timeouts
+      const maxTime = 25000 // 25 seconds max to prevent timeout
+      const startTime = Date.now()
 
       console.log(`[v0] [Moralis] Fetching up to ${maxTransactions} transactions with pagination...`)
 
       while (allTransactions.length < maxTransactions) {
+        if (Date.now() - startTime > maxTime) {
+          console.log(`[v0] [Moralis] Approaching timeout limit, stopping at ${allTransactions.length} transactions`)
+          break
+        }
+
         const params: Record<string, string> = {
           chain: this.chain,
           order: "DESC",
@@ -100,7 +107,6 @@ export class MoralisService implements IBlockchainDataService {
         allTransactions.push(...transactions)
         console.log(`[v0] [Moralis] Fetched ${transactions.length} transactions (total: ${allTransactions.length})`)
 
-        // Check if there's a next page
         if (!data.cursor) {
           console.log("[v0] [Moralis] No more pages available")
           break

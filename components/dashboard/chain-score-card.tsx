@@ -3,6 +3,8 @@
 import { useEffect, useState } from "react"
 import type { WrappedData } from "@/types/onchain-wrapped"
 import { Trophy, TrendingUp, Activity, Flame, Calendar, ArrowDownRight, Zap, Users, DollarSign } from "lucide-react"
+import { useName } from "@coinbase/onchainkit/identity"
+import { base } from "viem/chains"
 import { formatTransactionCount } from "@/lib/utils/format"
 
 interface ChainScoreCardProps {
@@ -14,6 +16,17 @@ interface ChainScoreCardProps {
 export function ChainScoreCard({ data, address, isLoading }: ChainScoreCardProps) {
   const [animatedScore, setAnimatedScore] = useState(0)
   const chainScore = data.summary?.chainScore || 0
+
+  const { data: baseName, isLoading: isLoadingBaseName } = useName({
+    address: address as `0x${string}`,
+    chain: base,
+  })
+
+  console.log("[v0] Base Name display:", {
+    address,
+    baseName,
+    isLoading: isLoadingBaseName,
+  })
 
   const formatAddress = (addr: string) => `${addr.slice(0, 6)}...${addr.slice(-4)}`
 
@@ -76,12 +89,18 @@ export function ChainScoreCard({ data, address, isLoading }: ChainScoreCardProps
       formatted: formatTransactionCount(data.transactions?.totalTransactions || 0),
       icon: Activity,
     },
-    {
-      label: "TOP TOKEN TRADED",
-      value: data.tokens?.topTokensByTransactionCount?.[0]?.symbol || "N/A",
-      suffix: ` (${data.tokens?.topTokensByTransactionCount?.[0]?.transactionCount || 0}x)`,
-      icon: TrendingUp,
-    },
+    ...(data.tokens?.topTokensByTransactionCount?.[0]?.symbol &&
+    data.tokens.topTokensByTransactionCount[0].symbol !== "TOKEN" &&
+    !data.tokens.topTokensByTransactionCount[0].symbol.startsWith("0x")
+      ? [
+          {
+            label: "TOP TOKEN TRADED",
+            value: data.tokens.topTokensByTransactionCount[0].symbol,
+            suffix: ` (${data.tokens.topTokensByTransactionCount[0].transactionCount}x)`,
+            icon: TrendingUp,
+          },
+        ]
+      : []),
     {
       label: "TOTAL VOLUME",
       value: Number.parseFloat(data.transactions?.totalValueTransferredUSD || "0"),
@@ -273,7 +292,13 @@ export function ChainScoreCard({ data, address, isLoading }: ChainScoreCardProps
             {address && (
               <div className="inline-flex border-2 border-foreground px-4 py-2 bg-foreground/10 rounded-lg">
                 <span className="font-mono text-sm font-bold uppercase tracking-wider text-foreground">
-                  {formatAddress(address)}
+                  {isLoadingBaseName ? (
+                    <span className="opacity-50">Loading...</span>
+                  ) : baseName ? (
+                    <span className="lowercase">{baseName}</span>
+                  ) : (
+                    formatAddress(address)
+                  )}
                 </span>
               </div>
             )}

@@ -1,9 +1,9 @@
 /**
- * Format transaction count to show "10000+" when exceeding 10000
+ * Format transaction count to show "2000+" when exceeding 2000
  */
 export function formatTransactionCount(count: number): string {
-  if (count >= 10000) {
-    return "10000+"
+  if (count >= 2000) {
+    return "2000+"
   }
   return count.toLocaleString()
 }

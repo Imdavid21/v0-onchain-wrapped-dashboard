@@ -14,12 +14,18 @@ export function HighlightsCard({ data, isLoading }: HighlightsCardProps) {
   const topRecipient = data.social?.topRecipients?.[0]
 
   const highlights = [
-    {
-      icon: Trophy,
-      label: "FAVORITE TOKEN",
-      value: data.tokens?.favoriteToken?.symbol || "ETH",
-      subtitle: "MOST USED ASSET",
-    },
+    ...(data.tokens?.favoriteToken?.symbol &&
+    data.tokens.favoriteToken.symbol !== "TOKEN" &&
+    !data.tokens.favoriteToken.symbol.startsWith("0x")
+      ? [
+          {
+            icon: Trophy,
+            label: "FAVORITE TOKEN",
+            value: data.tokens.favoriteToken.symbol,
+            subtitle: "MOST USED ASSET",
+          },
+        ]
+      : []),
     {
       icon: TrendingUp,
       label: "PEAK DAY",
@@ -56,7 +62,10 @@ export function HighlightsCard({ data, isLoading }: HighlightsCardProps) {
 
         <div className="grid grid-cols-2 gap-4">
           {[1, 2, 3, 4].map((index) => (
-            <div key={index} className="border-2 border-foreground/30 p-4 hover:bg-crosshatch-light/50 transition-all duration-300">
+            <div
+              key={index}
+              className="border-2 border-foreground/30 p-4 hover:bg-crosshatch-light/50 transition-all duration-300"
+            >
               <div className="flex items-center gap-3 mb-3">
                 <div className="w-6 h-6 bg-foreground/10 rounded animate-pulse" />
                 <span className="text-xs font-mono font-bold uppercase tracking-wider opacity-60">

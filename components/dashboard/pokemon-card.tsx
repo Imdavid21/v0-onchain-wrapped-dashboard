@@ -5,6 +5,8 @@ import type React from "react"
 import { useEffect, useState } from "react"
 import type { WrappedData } from "@/types/onchain-wrapped"
 import { Trophy, Activity, TrendingUp, Flame, Calendar, Zap, Users, DollarSign, ArrowDownRight } from "lucide-react"
+import { useName } from "@coinbase/onchainkit/identity"
+import { base } from "viem/chains"
 
 interface PokemonCardProps {
   data: WrappedData
@@ -16,6 +18,11 @@ export function PokemonCard({ data, address, isLoading }: PokemonCardProps) {
   const [isFlipped, setIsFlipped] = useState(false)
   const [animatedScore, setAnimatedScore] = useState(0)
   const chainScore = data.summary?.chainScore || 0
+
+  const { data: baseName, isLoading: isLoadingBaseName } = useName({
+    address: address as `0x${string}`,
+    chain: base,
+  })
 
   const formatAddress = (addr: string) => `${addr.slice(0, 6)}...${addr.slice(-4)}`
 
@@ -75,12 +82,10 @@ export function PokemonCard({ data, address, isLoading }: PokemonCardProps) {
     return "text-foreground-70"
   }
 
-  const skillLevel = getSkillLevel(chainScore)
-  const rank = getRank(chainScore)
-
   const hasTopToken =
     data.tokens?.topTokensByTransactionCount?.[0]?.symbol &&
     data.tokens.topTokensByTransactionCount[0].symbol !== "N/A" &&
+    data.tokens.topTokensByTransactionCount[0].symbol !== "TOKEN" && // Also filter out placeholder "TOKEN"
     !data.tokens.topTokensByTransactionCount[0].symbol.startsWith("0x")
 
   const insights = [
@@ -93,10 +98,7 @@ export function PokemonCard({ data, address, isLoading }: PokemonCardProps) {
       ? [
           {
             label: "TOP TOKEN",
-            value:
-              data.tokens?.topTokensByTransactionCount?.[0]?.name ||
-              data.tokens?.topTokensByTransactionCount?.[0]?.symbol ||
-              "",
+            value: data.tokens?.topTokensByTransactionCount?.[0]?.symbol || "",
             suffix: ` (${data.tokens?.topTokensByTransactionCount?.[0]?.transactionCount || 0}x)`,
             icon: TrendingUp,
           },
@@ -162,7 +164,15 @@ export function PokemonCard({ data, address, isLoading }: PokemonCardProps) {
           </p>
         </div>
         <h1 className="text-3xl font-black uppercase tracking-tight leading-tight">
-          {address ? formatAddress(address) : "Onchain User"}
+          {isLoadingBaseName ? (
+            <span className="opacity-50">Loading...</span>
+          ) : baseName ? (
+            <span className="lowercase">{baseName}</span>
+          ) : address ? (
+            formatAddress(address)
+          ) : (
+            "Onchain User"
+          )}
         </h1>
       </div>
 
@@ -192,7 +202,7 @@ export function PokemonCard({ data, address, isLoading }: PokemonCardProps) {
         <div className="border-2 border-foreground rounded-lg p-4 bg-background-80">
           <div className="flex items-center justify-between mb-2">
             <p className="text-xs font-mono uppercase tracking-widest opacity-60">Skill Level</p>
-            <p className="text-xl font-black uppercase tracking-wide">{skillLevel}</p>
+            <p className="text-xl font-black uppercase tracking-wide">{getSkillLevel(chainScore)}</p>
           </div>
           <div className="h-2 border-2 border-foreground rounded overflow-hidden">
             <div
@@ -205,7 +215,7 @@ export function PokemonCard({ data, address, isLoading }: PokemonCardProps) {
         <div className="text-center">
           <div className="inline-flex items-center gap-2 border-2 border-foreground px-6 py-2 rounded-full bg-foreground-10">
             <p className="text-xs font-mono uppercase tracking-widest opacity-60">Rank</p>
-            <p className="text-lg font-black">{rank}</p>
+            <p className="text-lg font-black">{getRank(chainScore)}</p>
           </div>
         </div>
       </div>

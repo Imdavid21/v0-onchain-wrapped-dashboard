@@ -2,7 +2,6 @@ import { type NextRequest, NextResponse } from "next/server"
 import { MoralisService } from "@/lib/api/moralis-service"
 import { computeWrappedAnalytics } from "@/lib/analytics/wrapped-analytics"
 import type { IBlockchainDataService } from "@/lib/api/data-service.interface"
-import { resolveAddressOrName, isValidAddress } from "@/lib/utils/address-resolver"
 
 const CACHE_VALIDITY_HOURS = 24
 
@@ -50,35 +49,20 @@ export async function GET(request: NextRequest, { params }: { params: { address:
   try {
     console.log("[v0] [API] ========== API REQUEST START ==========")
 
-    const { address: inputAddress } = params
+    const { address } = params
     const { searchParams } = new URL(request.url)
     const forceRefresh = searchParams.get("refresh") === "true"
 
-    if (!inputAddress) {
+    if (!address) {
       console.error("[v0] [API] ERROR: No address provided")
       return NextResponse.json({ error: "Address is required" }, { status: 400 })
     }
 
-    console.log("[v0] [API] Resolving address/name:", inputAddress)
-    let address: string | null = inputAddress
-
-    if (!isValidAddress(inputAddress)) {
-      // Try to resolve as ENS/Basename
-      address = await resolveAddressOrName(inputAddress)
-
-      if (!address) {
-        console.error("[v0] [API] ERROR: Failed to resolve name to address:", inputAddress)
-        return NextResponse.json(
-          { error: "Invalid address or name. Could not resolve to an Ethereum address." },
-          { status: 400 },
-        )
-      }
-
-      console.log("[v0] [API] Successfully resolved", inputAddress, "to", address)
+    // Validate Ethereum address format
+    if (!/^0x[a-fA-F0-9]{40}$/.test(address)) {
+      console.error("[v0] [API] ERROR: Invalid address format:", address)
+      return NextResponse.json({ error: "Invalid Ethereum address" }, { status: 400 })
     }
-
-    // Normalize to lowercase for consistency
-    address = address.toLowerCase()
 
     console.log("[v0] [API] Fetching wrapped data for address:", address)
 
@@ -89,8 +73,8 @@ export async function GET(request: NextRequest, { params }: { params: { address:
           const { data: cachedData, error: cacheError } = await supabase
             .from("wrapped_data_cache")
             .select("*")
-            .eq("address", address)
-            .maybeSingle() // Use maybeSingle() instead of single() to handle 0 rows
+            .eq("address", address.toLowerCase())
+            .maybeSingle()
 
           if (cachedData && !cacheError && cachedData.data) {
             const cacheAge = Date.now() - new Date(cachedData.updated_at).getTime()
@@ -106,8 +90,6 @@ export async function GET(request: NextRequest, { params }: { params: { address:
             } else {
               console.log("[v0] [API] Cached data expired, fetching fresh data")
             }
-          } else if (cacheError) {
-            console.warn("[v0] [API] Cache query error:", cacheError.message)
           } else {
             console.log("[v0] [API] No cached data found, fetching fresh data")
           }
@@ -214,7 +196,7 @@ export async function GET(request: NextRequest, { params }: { params: { address:
       try {
         const { error: upsertError } = await supabase.from("wrapped_data_cache").upsert(
           {
-            address: address,
+            address: address.toLowerCase(),
             data: analyticsData,
             updated_at: new Date().toISOString(),
           },
