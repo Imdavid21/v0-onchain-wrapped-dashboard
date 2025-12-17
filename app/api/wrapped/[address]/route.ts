@@ -44,11 +44,11 @@ async function getSupabaseClient() {
   }
 }
 
-export async function GET(request: NextRequest, { params }: { params: Promise<{ address: string }> }) {
+export async function GET(request: NextRequest, { params }: { params: { address: string } }) {
   try {
     console.log("[v0] [API] ========== API REQUEST START ==========")
 
-    const { address } = await params
+    const { address } = params
     const { searchParams } = new URL(request.url)
     const forceRefresh = searchParams.get("refresh") === "true"
 
@@ -226,15 +226,82 @@ export async function GET(request: NextRequest, { params }: { params: Promise<{ 
           console.warn("[v0] [API] Failed to cache data:", upsertError.message)
         } else {
           console.log("[v0] [API] ✅ Successfully cached comprehensive data for", address)
-          console.log("[v0] [API] Cached data includes:", {
-            transactions: analyticsData.transactions?.totalTransactions || 0,
-            tokens: analyticsData.tokens?.uniqueTokensInteracted || 0,
-            nfts: analyticsData.nfts?.uniqueCollectionsOwned || 0,
-            score: analyticsData.summary?.chainScore || 0,
+        }
+
+        const userStatsRecord = {
+          address: address.toLowerCase(),
+          basename: null, // Can be enhanced later with basename lookup
+
+          // Score and Level
+          chain_score: analyticsData.summary?.chainScore || 0,
+          skill_level: analyticsData.summary?.skillLevel || "BEGINNER",
+
+          // Transaction Stats
+          total_transactions: analyticsData.transactions?.totalTransactions || 0,
+          total_value_transferred_usd: analyticsData.transactions?.totalValueTransferredUSD || "0",
+          largest_transaction_value_usd: analyticsData.transactions?.largestTransaction?.valueUSD || "0",
+          largest_transaction_hash: analyticsData.transactions?.largestTransaction?.hash || null,
+          first_transaction_date: analyticsData.summary?.firstTransactionDate?.toISOString() || null,
+          last_transaction_date: analyticsData.summary?.lastTransactionDate?.toISOString() || null,
+          most_active_hour: analyticsData.transactions?.mostActiveHour || 0,
+          most_active_day_of_week: analyticsData.transactions?.mostActiveDayOfWeek || "Monday",
+
+          // Activity Stats
+          total_days_active: analyticsData.summary?.totalDaysActive || 0,
+          longest_streak_days: analyticsData.summary?.longestStreakDays || 0,
+          total_gas_spent_usd: analyticsData.summary?.totalGasSpentUSD || "0",
+          average_gas_price_gwei: analyticsData.transactions?.averageGasPriceGwei || "0",
+
+          // Token Stats
+          unique_tokens_interacted: analyticsData.tokens?.uniqueTokensInteracted || 0,
+          top_token_name: analyticsData.tokens?.topTokens?.[0]?.name || null,
+          top_token_symbol: analyticsData.tokens?.topTokens?.[0]?.symbol || null,
+          top_token_value_usd: analyticsData.tokens?.topTokens?.[0]?.valueUSD || "0",
+          total_token_transfers: analyticsData.tokens?.totalTransfers || 0,
+
+          // NFT Stats
+          unique_nfts_owned: analyticsData.nfts?.uniqueNFTsOwned || 0,
+          unique_collections_owned: analyticsData.nfts?.uniqueCollectionsOwned || 0,
+          total_nft_transfers: analyticsData.nfts?.totalNFTTransfers || 0,
+          most_active_collection_name: analyticsData.nfts?.mostActiveCollection?.name || null,
+          most_active_collection_transfers: analyticsData.nfts?.mostActiveCollection?.transferCount || 0,
+
+          // DeFi Stats
+          unique_protocols_used: analyticsData.defi?.uniqueProtocolsUsed || 0,
+          total_defi_interactions: analyticsData.defi?.totalDeFiInteractions || 0,
+          top_protocol_name: analyticsData.defi?.topProtocols?.[0]?.name || null,
+          top_protocol_category: analyticsData.defi?.topProtocols?.[0]?.category || null,
+          top_protocol_interactions: analyticsData.defi?.topProtocols?.[0]?.interactionCount || 0,
+
+          // Social Stats
+          unique_wallets_interacted: analyticsData.social?.uniqueWalletsInteractedWith || 0,
+          top_recipient_address: analyticsData.social?.topRecipients?.[0]?.address || null,
+          top_recipient_count: analyticsData.social?.topRecipients?.[0]?.interactionCount || 0,
+
+          // Full JSON for complex queries
+          full_analytics_data: analyticsData,
+
+          updated_at: new Date().toISOString(),
+        }
+
+        const { error: statsError } = await supabase.from("user_stats").upsert(userStatsRecord, {
+          onConflict: "address",
+        })
+
+        if (statsError) {
+          console.warn("[v0] [API] Failed to save user stats:", statsError.message)
+        } else {
+          console.log("[v0] [API] ✅ Successfully saved detailed stats for", address)
+          console.log("[v0] [API] Stats summary:", {
+            score: userStatsRecord.chain_score,
+            transactions: userStatsRecord.total_transactions,
+            tokens: userStatsRecord.unique_tokens_interacted,
+            nfts: userStatsRecord.unique_nfts_owned,
+            protocols: userStatsRecord.unique_protocols_used,
           })
         }
       } catch (err) {
-        console.warn("[v0] [API] Cache save failed:", err)
+        console.warn("[v0] [API] Data save failed:", err)
       }
     }
 
