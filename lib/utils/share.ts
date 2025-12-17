@@ -8,13 +8,19 @@ export async function generateWrappedCardImage(cardElement: HTMLElement, format:
   console.log("[v0] Starting image generation...")
 
   const clone = cardElement.cloneNode(true) as HTMLElement
-  clone.style.position = "fixed"
-  clone.style.left = "-9999px"
-  clone.style.top = "0"
+  clone.style.position = "relative"
+  clone.style.width = `${cardElement.offsetWidth}px`
+  clone.style.height = `${cardElement.offsetHeight}px`
+  clone.style.minHeight = `${cardElement.offsetHeight}px`
   clone.style.transform = "none"
-  clone.style.perspective = "none"
+  clone.style.inset = "auto"
   clone.style.margin = "0"
-  clone.style.padding = "0"
+  clone.style.backfaceVisibility = "visible"
+  clone.style.visibility = "visible"
+  clone.style.opacity = "1"
+  clone.style.padding = "32px" // p-8 equivalent
+  clone.style.borderRadius = "24px" // rounded-3xl equivalent
+  clone.style.borderWidth = "4px" // border-4
 
   const cardContainer = cardElement.querySelector("[data-card-container]") as HTMLElement
   if (!cardContainer) {

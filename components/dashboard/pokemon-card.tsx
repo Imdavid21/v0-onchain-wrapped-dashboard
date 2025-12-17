@@ -267,7 +267,6 @@ export function PokemonCard({ data, address, isLoading }: PokemonCardProps) {
                 <p className="text-sm font-bold uppercase tracking-wider opacity-60 leading-none">Score</p>
               </div>
             </div>
-            
           </div>
         </div>
       </div>
@@ -333,7 +332,7 @@ export function PokemonCard({ data, address, isLoading }: PokemonCardProps) {
   const CardWrapper = ({ children, isFront }: { children: React.ReactNode; isFront: boolean }) => (
     <div
       data-card-side={isFront ? "front" : "back"}
-      className="absolute inset-0 bg-[#f1f5f9] border-4 border-foreground rounded-3xl p-8 overflow-visible shadow-2xl [backface-visibility:hidden]"
+      className="absolute inset-0 bg-[#f1f5f9] border-4 border-foreground rounded-3xl p-8 overflow-hidden shadow-2xl [backface-visibility:hidden]"
       style={{
         transform: isFront ? "rotateY(0deg)" : "rotateY(180deg)",
         backgroundColor: "#f1f5f9",
@@ -350,25 +349,27 @@ export function PokemonCard({ data, address, isLoading }: PokemonCardProps) {
   )
 
   return (
-    <div
-      data-pokemon-card
-      className="w-full max-w-[400px] mx-auto [perspective:1000px] cursor-pointer"
-      onClick={() => setIsFlipped(!isFlipped)}
-    >
+    <div className="w-full overflow-x-auto">
       <div
-        data-card-container
-        className="relative w-full aspect-[2/3] transition-transform duration-700 ease-in-out [transform-style:preserve-3d]"
-        style={{
-          transform: isFlipped ? "rotateY(180deg)" : "rotateY(0deg)",
-        }}
+        data-pokemon-card
+        className="w-[400px] min-w-[400px] mx-auto [perspective:1000px] cursor-pointer scale-85 md:scale-100 origin-center"
+        onClick={() => setIsFlipped(!isFlipped)}
       >
-        <CardWrapper isFront={true}>
-          <CardFront />
-        </CardWrapper>
+        <div
+          data-card-container
+          className="relative w-full aspect-[2/3] transition-transform duration-700 ease-in-out [transform-style:preserve-3d]"
+          style={{
+            transform: isFlipped ? "rotateY(180deg)" : "rotateY(0deg)",
+          }}
+        >
+          <CardWrapper isFront={true}>
+            <CardFront />
+          </CardWrapper>
 
-        <CardWrapper isFront={false}>
-          <CardBack />
-        </CardWrapper>
+          <CardWrapper isFront={false}>
+            <CardBack />
+          </CardWrapper>
+        </div>
       </div>
     </div>
   )
