@@ -28,6 +28,13 @@ export interface ActivitySummary {
   totalGasSpentETH: string
   totalGasSpentUSD: string
   chainScore: number // 0-100 engagement score
+  chainBreakdown?: {
+    [chainId: number]: {
+      chainName: string
+      transactionCount: number
+      volumeUSD: string
+    }
+  }
 }
 
 export interface TransactionAnalytics {

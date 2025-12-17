@@ -207,7 +207,7 @@ export function WalletConnect({ children, onManualAddress }: WalletConnectProps)
                   <div className="group flex flex-col items-center gap-1 p-1.5 sm:p-2 rounded-lg border border-foreground/5 bg-background/30 backdrop-blur hover:border-foreground/20 hover:bg-background/50 hover:scale-105 transition-all duration-300">
                     <div className="relative w-6 h-6 sm:w-8 sm:h-8 transition-transform duration-300 group-hover:scale-110">
                       <Image
-                        src="/images/hyperevm-mint.png"
+                        src="/images/hyperevm-logo.png"
                         alt="HyperEVM"
                         width={32}
                         height={32}

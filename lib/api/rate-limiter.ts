@@ -12,8 +12,10 @@ export class RateLimiter {
 
   constructor(callsPerSecond = 3) {
     this.callsPerSecond = callsPerSecond
-    this.minDelay = 1000 / callsPerSecond // milliseconds between calls
-    console.log(`[v0] [RateLimiter] Initialized with ${callsPerSecond} calls/second (${this.minDelay}ms delay)`)
+    this.minDelay = Math.ceil(1000 / callsPerSecond) + 50 // Add 50ms safety buffer
+    console.log(
+      `[v0] [RateLimiter] Initialized with ${callsPerSecond} calls/second (${this.minDelay}ms delay with safety buffer)`,
+    )
   }
 
   async execute<T>(fn: () => Promise<T>, label = "API call"): Promise<T> {

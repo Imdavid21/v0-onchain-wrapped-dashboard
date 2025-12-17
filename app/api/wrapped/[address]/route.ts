@@ -47,6 +47,10 @@ async function getSupabaseClient() {
 export async function GET(request: NextRequest, { params }: { params: { address: string } }) {
   try {
     console.log("[v0] [API] ========== API REQUEST START ==========")
+    console.log("[v0] [API] Environment check:")
+    console.log("[v0] [API] - ETHERSCAN_API_KEY present:", !!process.env.ETHERSCAN_API_KEY)
+    console.log("[v0] [API] - SUPABASE_URL present:", !!process.env.NEXT_PUBLIC_SUPABASE_URL)
+    console.log("[v0] [API] - SUPABASE_ANON_KEY present:", !!process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY)
 
     const { address } = params
     const { searchParams } = new URL(request.url)
@@ -147,10 +151,11 @@ export async function GET(request: NextRequest, { params }: { params: { address:
     }
 
     console.log("[v0] [API] Starting sequential multi-chain data fetching with rate limiting...")
+    console.log("[v0] [API] Rate limit: 3 calls/sec with 350ms delay between requests")
     const startTime = Date.now()
 
     let currentStep = 0
-    const totalSteps = 4 // Reduced steps as NFT data is excluded
+    const totalSteps = 3 // Updated to 3 steps (transactions, token balances, token transfers)
     const progressUpdates: string[] = []
 
     const updateProgress = (message: string) => {
@@ -162,7 +167,7 @@ export async function GET(request: NextRequest, { params }: { params: { address:
     updateProgress("Fetching transactions from all chains...")
     const transactions = await withTimeout(
       dataService.getTransactions(address, timeRange),
-      90000, // Increased timeout for 6 chains
+      120000, // Increased timeout to 120s for slower rate limiting
       "Multi-Chain Transactions",
     ).catch((err) => {
       console.error("[v0] [API] Transactions fetch failed:", err.message)
@@ -172,27 +177,26 @@ export async function GET(request: NextRequest, { params }: { params: { address:
     updateProgress("Fetching token balances from all chains...")
     const tokenBalances = await withTimeout(
       dataService.getTokenBalances(address),
-      60000, // Increased timeout for 6 chains
+      90000, // Increased timeout to 90s
       "Multi-Chain Token Balances",
     ).catch((err) => {
       console.error("[v0] [API] Token balances fetch failed:", err.message)
       return []
     })
 
-    updateProgress("Skipping NFT data (excluded)...")
-    const nftBalances: any[] = []
+    const nftBalances: any[] = [] // NFT data excluded
 
     updateProgress("Fetching token transfers from all chains...")
     const tokenTransfers = await withTimeout(
       dataService.getTokenTransfers(address, timeRange),
-      90000, // Increased timeout for 6 chains
+      120000, // Increased timeout to 120s
       "Multi-Chain Token Transfers",
     ).catch((err) => {
       console.error("[v0] [API] Token transfers fetch failed:", err.message)
       return []
     })
 
-    const nftTransfers: any[] = []
+    const nftTransfers: any[] = [] // NFT data excluded
 
     const fetchTime = Date.now() - startTime
     console.log("[v0] [API] Multi-chain data fetching completed in", fetchTime, "ms")
@@ -356,9 +360,16 @@ export async function GET(request: NextRequest, { params }: { params: { address:
       console.error("[v0] [API] Error message:", error.message)
       console.error("[v0] [API] Error stack:", error.stack)
     }
+    console.error("[v0] [API] Environment at error time:")
+    console.error("[v0] [API] - ETHERSCAN_API_KEY present:", !!process.env.ETHERSCAN_API_KEY)
+    console.error("[v0] [API] - NODE_ENV:", process.env.NODE_ENV)
     console.error("[v0] [API] ========== API REQUEST END (ERROR) ==========")
     return NextResponse.json(
-      { error: "Failed to fetch wrapped data", details: error instanceof Error ? error.message : "Unknown error" },
+      {
+        error: "Failed to fetch wrapped data",
+        details: error instanceof Error ? error.message : "Unknown error",
+        hint: "Check server logs for ETHERSCAN_API_KEY configuration",
+      },
       { status: 500 },
     )
   }

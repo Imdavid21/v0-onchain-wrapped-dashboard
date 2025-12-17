@@ -18,10 +18,11 @@ import type {
   TokenBalance,
   TimeRange,
 } from "@/types/onchain-wrapped"
-import { CoinMarketCapService } from "@/lib/services/coinmarketcap-service"
+import { EtherscanPriceService } from "@/lib/services/etherscan-price-service"
 
 export class WrappedAnalytics {
-  private ethPrice = 2500 // Default fallback
+  private ethPrice = 3500 // Default fallback
+  private hypePrice = 25 // Default fallback for HYPE token
 
   /**
    * Main entry point: compute all wrapped metrics
@@ -35,8 +36,17 @@ export class WrappedAnalytics {
     tokenBalances: TokenBalance[], // Added tokenBalances
     timeRange: TimeRange,
   ): Promise<OnchainWrappedData> {
-    this.ethPrice = await CoinMarketCapService.getETHPrice()
-    console.log(`[v0] [Analytics] Using ETH price: $${this.ethPrice}`)
+    try {
+      this.ethPrice = await EtherscanPriceService.getETHPrice()
+      console.log(`[v0] [Analytics] Successfully fetched ETH price from Etherscan: $${this.ethPrice}`)
+
+      this.hypePrice = await EtherscanPriceService.getHYPEPrice()
+      console.log(`[v0] [Analytics] Successfully fetched HYPE price from Etherscan: $${this.hypePrice}`)
+    } catch (error) {
+      console.warn(
+        `[v0] [Analytics] Failed to fetch prices from Etherscan, using fallbacks: ETH=$${this.ethPrice}, HYPE=$${this.hypePrice}`,
+      )
+    }
 
     // Compute all analytics in parallel
     const [transactionAnalytics, tokenAnalytics, nftAnalytics, defiAnalytics, socialAnalytics] = await Promise.all([
@@ -766,6 +776,7 @@ export class WrappedAnalytics {
         totalGasSpentETH: "0",
         totalGasSpentUSD: "0",
         chainScore: 0,
+        chainBreakdown: {},
       }
     }
 
@@ -831,6 +842,8 @@ export class WrappedAnalytics {
       `[v0] [Analytics] Total gas: ${totalGasETH.toFixed(8)} ETH = $${totalGasUSD} (${transactionsWithGas} txs with gas, ${transactionsWithZeroGas} with zero)`,
     )
 
+    const chainBreakdown = this.calculateChainBreakdown(transactions)
+
     return {
       firstTransactionDate: new Date(firstTx.timestamp * 1000),
       lastTransactionDate: new Date(lastTx.timestamp * 1000),
@@ -841,6 +854,7 @@ export class WrappedAnalytics {
       totalGasSpentETH: totalGasETH.toString(),
       totalGasSpentUSD: totalGasUSD,
       chainScore: 0, // Will be calculated above
+      chainBreakdown,
     }
   }
 
@@ -1121,6 +1135,61 @@ export class WrappedAnalytics {
 
     return finalScore
   }
+
+  /**
+   * Calculate chain breakdown from transactions
+   */
+  private calculateChainBreakdown(transactions: WalletTransaction[]): {
+    [chainId: number]: {
+      chainName: string
+      transactionCount: number
+      volumeUSD: string
+    }
+  } {
+    const breakdown: {
+      [chainId: number]: {
+        chainName: string
+        transactionCount: number
+        volumeUSD: number
+      }
+    } = {}
+
+    transactions.forEach((tx) => {
+      const chainId = tx.chainId || 1 // Default to Ethereum
+      const chainName = tx.chainName || "Ethereum"
+
+      if (!breakdown[chainId]) {
+        breakdown[chainId] = {
+          chainName,
+          transactionCount: 0,
+          volumeUSD: 0,
+        }
+      }
+
+      breakdown[chainId].transactionCount++
+      breakdown[chainId].volumeUSD += Number(tx.valueUSD || 0)
+    })
+
+    // Convert volumeUSD to string for output
+    const result: {
+      [chainId: number]: {
+        chainName: string
+        transactionCount: number
+        volumeUSD: string
+      }
+    } = {}
+
+    for (const [chainId, data] of Object.entries(breakdown)) {
+      result[Number(chainId)] = {
+        chainName: data.chainName,
+        transactionCount: data.transactionCount,
+        volumeUSD: data.volumeUSD.toFixed(2),
+      }
+    }
+
+    console.log(`[v0] [Analytics] Chain breakdown calculated:`, JSON.stringify(result))
+    return result
+  }
 }
 
 export async function computeWrappedAnalytics(rawData: any): Promise<OnchainWrappedData> {
@@ -1197,6 +1266,7 @@ export async function computeWrappedAnalytics(rawData: any): Promise<OnchainWrap
         totalGasSpentETH: "0",
         totalGasSpentUSD: "0",
         chainScore: 0,
+        chainBreakdown: {},
       },
       transactions: {
         totalTransactions: rawData.transactions?.length || 0,

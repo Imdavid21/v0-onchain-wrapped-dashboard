@@ -50,26 +50,26 @@ export function WrappedDashboard({ manualAddress }: WrappedDashboardProps) {
       let stepMessage = ""
       let chainName = ""
 
-      if (elapsed < 30) {
-        const chainIndex = Math.floor(elapsed / 6)
+      if (elapsed < 40) {
+        const chainIndex = Math.floor(elapsed / 8)
         const chains = ["Ethereum", "Base", "Polygon", "Arbitrum", "HyperEVM"]
         chainName = chains[Math.min(chainIndex, chains.length - 1)]
-        estimatedProgress = (elapsed / 30) * 33
+        estimatedProgress = (elapsed / 40) * 33
         stepMessage = "Fetching transactions"
-      } else if (elapsed < 55) {
-        const chainIndex = Math.floor((elapsed - 30) / 5)
+      } else if (elapsed < 65) {
+        const chainIndex = Math.floor((elapsed - 40) / 5)
         const chains = ["Ethereum", "Base", "Polygon", "Arbitrum", "HyperEVM"]
         chainName = chains[Math.min(chainIndex, chains.length - 1)]
-        estimatedProgress = 33 + ((elapsed - 30) / 25) * 22
+        estimatedProgress = 33 + ((elapsed - 40) / 25) * 22
         stepMessage = "Fetching token balances"
-      } else if (elapsed < 85) {
-        const chainIndex = Math.floor((elapsed - 55) / 6)
+      } else if (elapsed < 105) {
+        const chainIndex = Math.floor((elapsed - 65) / 8)
         const chains = ["Ethereum", "Base", "Polygon", "Arbitrum", "HyperEVM"]
         chainName = chains[Math.min(chainIndex, chains.length - 1)]
-        estimatedProgress = 55 + ((elapsed - 55) / 30) * 33
+        estimatedProgress = 55 + ((elapsed - 65) / 40) * 33
         stepMessage = "Fetching token transfers"
       } else {
-        estimatedProgress = 88 + Math.min(12, (elapsed - 85) * 0.5)
+        estimatedProgress = 88 + Math.min(12, (elapsed - 105) * 0.5)
         stepMessage = "Computing multi-chain analytics"
         chainName = ""
       }
@@ -89,6 +89,8 @@ export function WrappedDashboard({ manualAddress }: WrappedDashboardProps) {
       setCurrentChain("")
     }
   }, [wrappedData, isLoading])
+
+  const showCards = true
 
   if (isLoading) {
     return (
@@ -171,35 +173,48 @@ export function WrappedDashboard({ manualAddress }: WrappedDashboardProps) {
     )
   }
 
-  if (error || !wrappedData) {
+  if (error && !wrappedData) {
     const errorMessage = error?.message || "FAILED TO FETCH WRAPPED DATA"
     const isNetworkError = errorMessage.includes("fetch") || errorMessage.includes("network")
     const isServerError = errorMessage.includes("500") || errorMessage.includes("initialization")
 
     return (
-      <div className="min-h-screen flex items-center justify-center p-4">
-        <div className="blueprint-card p-10 text-center space-y-6 max-w-md animate-blueprint-fade">
-          <div className="w-20 h-20 mx-auto border-4 border-foreground flex items-center justify-center bg-crosshatch opacity-20">
-            <span className="text-4xl font-bold">!</span>
+      <div className="min-h-screen py-12">
+        <div className="max-w-7xl mx-auto px-6 space-y-12">
+          <div className="max-w-md mx-auto">
+            <PokemonCard key={address} data={null} address={address} />
           </div>
-          <div className="space-y-3">
-            <p className="text-2xl font-bold uppercase tracking-wide">DATA UNAVAILABLE</p>
-            <p className="text-sm font-mono uppercase tracking-wider opacity-70">{errorMessage}</p>
-            {isServerError && (
-              <p className="text-xs font-mono text-muted-foreground mt-2">
-                Server configuration issue. Please contact support.
-              </p>
-            )}
-            {isNetworkError && (
-              <p className="text-xs font-mono text-muted-foreground mt-2">Network error. Check your connection.</p>
-            )}
+
+          {/* Error message */}
+          <div className="flex items-center justify-center p-4">
+            <div className="blueprint-card p-10 text-center space-y-6 max-w-md animate-blueprint-fade">
+              <div className="w-20 h-20 mx-auto border-4 border-foreground flex items-center justify-center bg-crosshatch opacity-20">
+                <span className="text-4xl font-bold">!</span>
+              </div>
+              <div className="space-y-3">
+                <p className="text-2xl font-bold uppercase tracking-wide">DATA UNAVAILABLE</p>
+                <p className="text-sm font-mono uppercase tracking-wider opacity-70">{errorMessage}</p>
+                {isServerError && (
+                  <p className="text-xs font-mono text-muted-foreground mt-2">
+                    Server configuration issue. Check environment variables.
+                  </p>
+                )}
+                {isNetworkError && (
+                  <p className="text-xs font-mono text-muted-foreground mt-2">Network error. Check your connection.</p>
+                )}
+              </div>
+              <Button
+                onClick={() => refetch()}
+                className="mt-6 border-2 border-foreground bg-foreground text-background hover:bg-background hover:text-foreground uppercase font-bold tracking-wider"
+              >
+                RETRY CONNECTION
+              </Button>
+            </div>
           </div>
-          <Button
-            onClick={() => refetch()}
-            className="mt-6 border-2 border-foreground bg-foreground text-background hover:bg-background hover:text-foreground uppercase font-bold tracking-wider"
-          >
-            RETRY CONNECTION
-          </Button>
+
+          <SummaryCard data={null} />
+          <TimelineCard data={null} />
+          <FooterCard address={address} data={null} />
         </div>
       </div>
     )

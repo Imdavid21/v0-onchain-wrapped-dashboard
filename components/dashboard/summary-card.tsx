@@ -6,7 +6,7 @@ import { ArrowUpRight, ArrowDownRight, Flame, Calendar, Activity } from "lucide-
 import { formatTransactionCount } from "@/lib/utils/format"
 
 interface SummaryCardProps {
-  data: WrappedData
+  data: WrappedData | null
 }
 
 // Animated counter component
@@ -63,7 +63,7 @@ function AnimatedCounter({
 }
 
 export function SummaryCard({ data }: SummaryCardProps) {
-  const tokens = data.tokens?.topTokensByVolume || []
+  const tokens = data?.tokens?.topTokensByVolume || []
   const topTokensHeld = tokens.slice(0, 3)
 
   // Calculate most bought (highest transaction count)
@@ -80,15 +80,15 @@ export function SummaryCard({ data }: SummaryCardProps) {
   const stats = [
     {
       label: "TOTAL TRANSACTIONS",
-      value: data.transactions?.totalTransactions || 0,
-      formatted: formatTransactionCount(data.transactions?.totalTransactions || 0),
+      value: data?.transactions?.totalTransactions || 0,
+      formatted: formatTransactionCount(data?.transactions?.totalTransactions || 0),
       icon: Activity,
       pattern: "bg-crosshatch",
     },
     {
       label: "SUCCESS RATE",
-      value: data.transactions?.totalTransactions
-        ? ((data.transactions?.successfulTransactions || 0) / data.transactions.totalTransactions) * 100
+      value: data?.transactions?.totalTransactions
+        ? ((data?.transactions?.successfulTransactions || 0) / data.transactions.totalTransactions) * 100
         : 0,
       suffix: "%",
       decimals: 1,
@@ -97,14 +97,14 @@ export function SummaryCard({ data }: SummaryCardProps) {
     },
     {
       label: "TOTAL VOLUME",
-      value: Number.parseFloat(data.transactions?.totalValueTransferredUSD || "0"),
+      value: Number.parseFloat(data?.transactions?.totalValueTransferredUSD || "0"),
       prefix: "$",
       icon: ArrowDownRight,
       pattern: "bg-crosshatch-light",
     },
     {
       label: "GAS SPENT",
-      value: Number.parseFloat(data.summary?.totalGasSpentUSD || "0"),
+      value: Number.parseFloat(data?.summary?.totalGasSpentUSD || "0"),
       prefix: "$",
       decimals: 2,
       icon: Flame,
@@ -112,11 +112,13 @@ export function SummaryCard({ data }: SummaryCardProps) {
     },
     {
       label: "ACTIVE DAYS",
-      value: data.summary?.totalDaysActive || 0,
+      value: data?.summary?.totalDaysActive || 0,
       icon: Calendar,
       pattern: "bg-crosshatch",
     },
   ]
 
-  return null
+  return (
+    null
+  )
 }

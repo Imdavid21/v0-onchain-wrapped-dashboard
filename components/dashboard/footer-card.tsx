@@ -158,12 +158,6 @@ export function FooterCard({ data, address }: FooterCardProps) {
           </Button>
         </div>
       </div>
-
-      <div className="mt-8 pt-6 border-t-2 border-dashed border-foreground/30 text-center">
-        <p className="text-xs font-mono uppercase tracking-widest opacity-40">
-          BUILT ON BASE • POWERED BY GOLDRUSH API • GENERATED {new Date().getFullYear()}
-        </p>
-      </div>
     </div>
   )
 }
