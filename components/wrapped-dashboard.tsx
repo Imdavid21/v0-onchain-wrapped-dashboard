@@ -95,20 +95,41 @@ export function WrappedDashboard({ manualAddress }: WrappedDashboardProps) {
       <div className="min-h-screen flex items-center justify-center p-4 bg-gradient-to-br from-background via-background to-muted/20">
         <div className="text-center space-y-8 max-w-md">
           <div className="relative inline-flex mx-auto">
-            <div className="w-48 h-64 border-4 border-foreground/20 rounded-3xl relative overflow-hidden">
+            <div className="w-48 h-64 border-4 border-foreground/20 rounded-3xl relative overflow-hidden bg-background/50 backdrop-blur">
               <div
-                className="absolute bottom-0 left-0 right-0 bg-gradient-to-t from-foreground/10 to-transparent transition-all duration-500 ease-out"
+                className="absolute bottom-0 left-0 right-0 bg-gradient-to-t from-primary/20 via-primary/10 to-transparent transition-all duration-300 ease-out"
                 style={{ height: `${progressPercent}%` }}
               />
 
-              <div className="absolute inset-0 bg-hatch opacity-[0.03] animate-pulse" />
+              <div
+                className="absolute inset-0 opacity-[0.15]"
+                style={{
+                  backgroundImage: `
+                  repeating-linear-gradient(0deg, transparent, transparent 3px, currentColor 3px, currentColor 4px),
+                  repeating-linear-gradient(90deg, transparent, transparent 3px, currentColor 3px, currentColor 4px)
+                `,
+                  backgroundSize: "8px 8px",
+                }}
+              />
 
-              <div className="absolute inset-0 flex items-center justify-center">
+              <div className="absolute inset-4 flex flex-col justify-end gap-0.5 overflow-hidden">
+                {Array.from({ length: 12 }).map((_, i) => (
+                  <div
+                    key={i}
+                    className="h-2 bg-foreground/10 animate-pulse"
+                    style={{
+                      width: `${30 + Math.random() * 70}%`,
+                      animationDelay: `${i * 100}ms`,
+                      animationDuration: "1.5s",
+                    }}
+                  />
+                ))}
+              </div>
+
+              <div className="absolute inset-0 flex items-center justify-center z-10">
                 <div className="relative">
-                  <div className="w-16 h-16 border-3 border-foreground/20 rounded-full" />
-                  <div className="absolute inset-0 w-16 h-16 border-3 border-foreground rounded-full animate-spin border-t-transparent" />
-                  <div className="absolute inset-0 flex items-center justify-center">
-                    <span className="text-xl font-bold">{Math.floor(progressPercent)}%</span>
+                  <div className="flex items-center justify-center">
+                    <span className="text-xl font-bold font-mono tabular-nums">{Math.floor(progressPercent)}%</span>
                   </div>
                 </div>
               </div>
@@ -116,23 +137,30 @@ export function WrappedDashboard({ manualAddress }: WrappedDashboardProps) {
           </div>
 
           <div className="space-y-3">
-            <h2 className="text-3xl font-black uppercase tracking-tight">{currentStep}</h2>
-            {currentChain && <p className="text-lg font-bold text-primary animate-pulse">{currentChain}</p>}
+            <h2 className="text-2xl font-black uppercase tracking-tight font-mono">{currentStep}</h2>
+            {currentChain && (
+              <p className="text-base font-bold text-primary font-mono flex items-center justify-center gap-2">
+                <span className="w-2 h-2 bg-primary rounded-full animate-pulse" />
+                {currentChain}
+              </p>
+            )}
 
             <div className="w-full max-w-xs mx-auto">
-              <div className="h-2 border-2 border-foreground rounded-full overflow-hidden bg-background">
+              <div className="h-3 border-2 border-foreground/30 overflow-hidden bg-background relative">
                 <div
-                  className="h-full bg-foreground transition-all duration-500 ease-out"
-                  style={{ width: `${progressPercent}%` }}
+                  className="h-full bg-primary transition-all duration-300 ease-out relative"
+                  style={{
+                    width: `${progressPercent}%`,
+                    backgroundImage:
+                      "repeating-linear-gradient(90deg, transparent, transparent 4px, rgba(255,255,255,0.1) 4px, rgba(255,255,255,0.1) 8px)",
+                  }}
                 />
               </div>
             </div>
 
-            <p className="text-sm font-mono text-muted-foreground">Aggregating data from 5 chains</p>
-            <p className="text-xs font-mono text-muted-foreground/80 leading-relaxed">
-              Ethereum • Base • Polygon • Arbitrum • HyperEVM
+            <p className="text-xs font-mono text-muted-foreground/80 leading-relaxed mt-4">
+              ETH • BASE • POLYGON • ARB • HYPEREVM
             </p>
-            <p className="text-xs font-mono text-muted-foreground/70">Rate limited to 3 calls/second</p>
 
             <p className="text-xs font-mono text-muted-foreground/70 mt-4 px-4 leading-relaxed">
               Data may be inaccurate due to reliance on multiple APIs, but the card looks based AF.

@@ -8,7 +8,7 @@ async function getDataService(onProgress?: (progress: any) => void): Promise<IBl
   console.log("[v0] [API] Initializing MultiChain data service for all supported networks")
 
   try {
-    const service = new MultiChainService(["ethereum", "base", "polygon", "arbitrum", "katana", "hyperevm"], onProgress)
+    const service = new MultiChainService(["ethereum", "base", "polygon", "arbitrum", "hyperevm"], onProgress)
     console.log("[v0] [API] MultiChain service initialized successfully")
     return service
   } catch (error) {

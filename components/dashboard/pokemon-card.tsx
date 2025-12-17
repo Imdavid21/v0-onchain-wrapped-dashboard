@@ -1,12 +1,13 @@
 "use client"
 
 import type React from "react"
-
+import Image from "next/image"
 import { useEffect, useState } from "react"
 import type { WrappedData } from "@/types/onchain-wrapped"
-import { Trophy, Activity, TrendingUp, Flame, Calendar, Zap, Users, DollarSign, ArrowDownRight } from "lucide-react"
+import { Activity, TrendingUp, Flame, Calendar, Zap, Users, DollarSign, ArrowDownRight } from "lucide-react"
 import { useName } from "@coinbase/onchainkit/identity"
-import { base } from "viem/chains"
+import { base, mainnet } from "viem/chains"
+import { useEnsName } from "wagmi"
 
 interface PokemonCardProps {
   data: WrappedData
@@ -19,10 +20,33 @@ export function PokemonCard({ data, address, isLoading }: PokemonCardProps) {
   const [animatedScore, setAnimatedScore] = useState(0)
   const chainScore = data.summary?.chainScore || 0
 
+  const getDominantChain = () => {
+    const chains = {
+      1: { name: "Ethereum", logo: "/images/eth-diamond-purple.png", logoType: "image" as const },
+      8453: { name: "Base", logo: null, logoType: "svg" as const }, // Uses inline SVG
+      137: { name: "Polygon", logo: "/images/polygon-logo-new.png", logoType: "image" as const },
+      42161: { name: "Arbitrum", logo: "/images/arbitrum-logo.png", logoType: "image" as const },
+      999: { name: "HyperEVM", logo: "/images/hyperevm-mint.png", logoType: "image" as const },
+    }
+
+    // Default to Base for now - will be enhanced with actual chain breakdown data
+    return { chainId: 8453, ...chains[8453] }
+  }
+
+  const dominantChain = getDominantChain()
+
+  const { data: ensName, isLoading: isLoadingEnsName } = useEnsName({
+    address: address as `0x${string}`,
+    chainId: mainnet.id,
+  })
+
   const { data: baseName, isLoading: isLoadingBaseName } = useName({
     address: address as `0x${string}`,
     chain: base,
   })
+
+  const displayName = ensName || baseName
+  const isLoadingName = isLoadingEnsName || isLoadingBaseName
 
   const formatAddress = (addr: string) => `${addr.slice(0, 6)}...${addr.slice(-4)}`
 
@@ -58,15 +82,13 @@ export function PokemonCard({ data, address, isLoading }: PokemonCardProps) {
     return () => clearInterval(timer)
   }, [chainScore, isLoading])
 
-  // New scoring prioritizes volume, transactions, biggest TX, and wallet interactions
-  // Data-driven thresholds based on score distribution analysis
   const getSkillLevel = (score: number) => {
-    if (score >= 80) return "LEGENDARY" // Top 1% - exceptional multi-chain power users
-    if (score >= 65) return "ELITE" // Top 10% - very active with high volume
-    if (score >= 50) return "EXPERT" // Top 25% - experienced consistent users
-    if (score >= 35) return "SKILLED" // Top 50% - regular active users
-    if (score >= 20) return "ACTIVE" // Active participants, building history
-    return "BEGINNER" // Just starting onchain journey
+    if (score >= 80) return "LEGENDARY"
+    if (score >= 65) return "ELITE"
+    if (score >= 50) return "EXPERT"
+    if (score >= 35) return "SKILLED"
+    if (score >= 20) return "ACTIVE"
+    return "BEGINNER"
   }
 
   const getScoreColor = (score: number) => {
@@ -157,10 +179,10 @@ export function PokemonCard({ data, address, isLoading }: PokemonCardProps) {
           2025 Wrapped
         </p>
         <h1 className="text-3xl font-black uppercase tracking-tight leading-tight">
-          {isLoadingBaseName ? (
+          {isLoadingName ? (
             <span className="opacity-50">Loading...</span>
-          ) : baseName ? (
-            <span className="lowercase">{baseName}</span>
+          ) : displayName ? (
+            <span className="lowercase">{displayName}</span>
           ) : address ? (
             formatAddress(address)
           ) : (
@@ -187,8 +209,22 @@ export function PokemonCard({ data, address, isLoading }: PokemonCardProps) {
                 <p className="text-sm font-bold uppercase tracking-wider opacity-60 leading-none">Score</p>
               </div>
             </div>
-            <div className="absolute -top-2 -right-2 w-16 h-16 bg-foreground border-4 border-background rounded-full flex items-center justify-center shadow-lg">
-              <Trophy className="w-8 h-8 text-background" strokeWidth={2.5} />
+            <div className="absolute -top-2 -right-2 w-16 h-16 bg-background border-4 border-foreground rounded-full flex items-center justify-center shadow-lg overflow-hidden">
+              {dominantChain.logoType === "svg" ? (
+                // Base logo - inline SVG matching landing page
+                <svg viewBox="0 0 111 111" fill="none" xmlns="http://www.w3.org/2000/svg" className="w-10 h-10">
+                  <rect width="111" height="111" rx="22" fill="#0052FF" />
+                </svg>
+              ) : dominantChain.logo ? (
+                // Other chain logos - using Image component
+                <Image
+                  src={dominantChain.logo || "/placeholder.svg"}
+                  alt={dominantChain.name}
+                  width={40}
+                  height={40}
+                  className="w-full h-full object-contain"
+                />
+              ) : null}
             </div>
           </div>
         </div>
