@@ -349,10 +349,10 @@ export function PokemonCard({ data, address, isLoading }: PokemonCardProps) {
   )
 
   return (
-    <div className="w-full overflow-x-auto">
+    <div className="w-full flex justify-center px-4 md:px-0">
       <div
         data-pokemon-card
-        className="w-[400px] min-w-[400px] mx-auto [perspective:1000px] cursor-pointer scale-85 md:scale-100 origin-center"
+        className="w-full max-w-[400px] [perspective:1000px] cursor-pointer scale-85 md:scale-100 origin-center"
         onClick={() => setIsFlipped(!isFlipped)}
       >
         <div
