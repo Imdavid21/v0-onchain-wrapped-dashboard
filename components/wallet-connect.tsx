@@ -26,7 +26,7 @@ export function WalletConnect({ children, onManualAddress }: WalletConnectProps)
   const [isAnimating, setIsAnimating] = useState(false)
 
   const trimmedAddress = manualAddress.trim()
-  const isBaseName = trimmedAddress.length > 0 && trimmedAddress.endsWith(".base.eth")
+  const isBaseName = trimmedAddress.length > 0 && trimmedAddress.endsWith(".eth")
 
   const { data: resolvedAddress, isLoading: isResolvingBaseName } = useAddress({
     name: isBaseName ? trimmedAddress : undefined,
@@ -114,7 +114,10 @@ export function WalletConnect({ children, onManualAddress }: WalletConnectProps)
             <div className="text-center space-y-6 sm:space-y-8">
               <div className="space-y-4 sm:space-y-5">
                 <h1 className="text-4xl sm:text-5xl md:text-6xl lg:text-7xl font-black tracking-tighter text-foreground uppercase leading-none">
-                  <span className="inline-block animate-blueprint-fade tracking-wide" style={{ animationDelay: "0.1s" }}>
+                  <span
+                    className="inline-block animate-blueprint-fade tracking-wide"
+                    style={{ animationDelay: "0.1s" }}
+                  >
                     2025 Onchain
                   </span>
                   <br />
@@ -125,8 +128,6 @@ export function WalletConnect({ children, onManualAddress }: WalletConnectProps)
                     WRAPPED
                   </span>
                 </h1>
-
-                
               </div>
 
               <div className="animate-blueprint-fade" style={{ animationDelay: "0.35s" }}>
@@ -174,7 +175,7 @@ export function WalletConnect({ children, onManualAddress }: WalletConnectProps)
                   <div className="group flex flex-col items-center gap-1 p-1.5 sm:p-2 rounded-lg border border-foreground/5 bg-background/30 backdrop-blur hover:border-foreground/20 hover:bg-background/50 hover:scale-105 transition-all duration-300">
                     <div className="relative w-6 h-6 sm:w-8 sm:h-8 transition-transform duration-300 group-hover:scale-110">
                       <Image
-                        src="/images/polygon-logo.svg"
+                        src="/images/polygon-logo-new.png"
                         alt="Polygon"
                         width={32}
                         height={32}
@@ -233,7 +234,7 @@ export function WalletConnect({ children, onManualAddress }: WalletConnectProps)
                   <div className="relative group">
                     <Input
                       type="text"
-                      placeholder="0x... or username.base.eth"
+                      placeholder="0x... or username.eth"
                       value={manualAddress}
                       onChange={(e) => setManualAddress(e.target.value)}
                       onKeyPress={handleKeyPress}
@@ -259,7 +260,7 @@ export function WalletConnect({ children, onManualAddress }: WalletConnectProps)
 
                   {isBaseName && !isResolvingBaseName && !resolvedAddress && manualAddress.length > 3 && (
                     <div className="px-4 py-2 bg-red-500/10 border border-red-500/20 rounded-lg">
-                      <p className="text-xs font-mono text-red-500">Base Name not found</p>
+                      <p className="text-xs font-mono text-red-500">Name not found</p>
                     </div>
                   )}
 
@@ -287,7 +288,7 @@ export function WalletConnect({ children, onManualAddress }: WalletConnectProps)
                       ) : isResolvingBaseName ? (
                         <>
                           <Loader2 className="w-4 h-4 animate-spin" />
-                          Resolving Base Name...
+                          Resolving Name...
                         </>
                       ) : (
                         "Generate Wrapped"
