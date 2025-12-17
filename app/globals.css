@@ -14,7 +14,7 @@
   box-shadow: 0 25px 50px -12px rgba(0, 0, 0, 0.2);
 }
 
-/* Converted all colors to black/white/grayscale theme */
+/* Converted all oklch() color functions to hex values for html2canvas compatibility */
 @theme inline {
   --color-background: #ffffff;
   --color-foreground: #000000;

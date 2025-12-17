@@ -20,17 +20,70 @@ export function PokemonCard({ data, address, isLoading }: PokemonCardProps) {
   const [animatedScore, setAnimatedScore] = useState(0)
   const chainScore = data.summary?.chainScore || 0
 
-  const getDominantChain = () => {
-    const chains = {
-      1: { name: "Ethereum", logo: "/images/eth-diamond-purple.png", logoType: "image" as const },
-      8453: { name: "Base", logo: null, logoType: "svg" as const }, // Uses inline SVG
-      137: { name: "Polygon", logo: "/images/polygon-logo-new.png", logoType: "image" as const },
-      42161: { name: "Arbitrum", logo: "/images/arbitrum-logo.png", logoType: "image" as const },
-      999: { name: "HyperEVM", logo: "/images/hyperevm-mint.png", logoType: "image" as const },
-    }
+  const CHAIN_RANKS: Record<number, string> = {
+    1: "ETHical", // Ethereum
+    8453: "Based", // Base
+    137: "Polyfilled", // Polygon
+    42161: "Arbed", // Arbitrum
+    999: "Hypurr", // HyperEVM
+  }
 
+  const CHAIN_STYLES = {
+    1: {
+      // Ethereum
+      name: "Ethereum",
+      logo: "/images/eth-diamond-purple.png",
+      logoType: "image" as const,
+      gradientFrom: "#627EEA",
+      gradientVia: "#8B9FFF",
+      gradientTo: "#E8EBFF",
+      shineColor: "rgba(98, 126, 234, 0.4)",
+    },
+    8453: {
+      // Base
+      name: "Base",
+      logo: null,
+      logoType: "svg" as const,
+      gradientFrom: "#0052FF",
+      gradientVia: "#5B8BFF",
+      gradientTo: "#E6EFFF",
+      shineColor: "rgba(0, 82, 255, 0.4)",
+    },
+    137: {
+      // Polygon
+      name: "Polygon",
+      logo: "/images/polygon-logo-new.png",
+      logoType: "image" as const,
+      gradientFrom: "#8247E5",
+      gradientVia: "#B47EFF",
+      gradientTo: "#F0E6FF",
+      shineColor: "rgba(130, 71, 229, 0.4)",
+    },
+    42161: {
+      // Arbitrum
+      name: "Arbitrum",
+      logo: "/images/arbitrum-logo.png",
+      logoType: "image" as const,
+      gradientFrom: "#28A0F0",
+      gradientVia: "#7BCCFF",
+      gradientTo: "#E6F5FF",
+      shineColor: "rgba(40, 160, 240, 0.4)",
+    },
+    999: {
+      // HyperEVM
+      name: "HyperEVM",
+      logo: "/images/hyperevm-dark.png",
+      logoType: "image" as const,
+      gradientFrom: "#0D5F5F",
+      gradientVia: "#1A8A8A",
+      gradientTo: "#E0F2F1",
+      shineColor: "rgba(13, 95, 95, 0.4)",
+    },
+  }
+
+  const getDominantChain = () => {
     // Default to Base for now - will be enhanced with actual chain breakdown data
-    return { chainId: 8453, ...chains[8453] }
+    return { chainId: 8453, ...CHAIN_STYLES[8453] }
   }
 
   const dominantChain = getDominantChain()
@@ -82,20 +135,16 @@ export function PokemonCard({ data, address, isLoading }: PokemonCardProps) {
     return () => clearInterval(timer)
   }, [chainScore, isLoading])
 
-  const getSkillLevel = (score: number) => {
-    if (score >= 80) return "LEGENDARY"
-    if (score >= 65) return "ELITE"
-    if (score >= 50) return "EXPERT"
-    if (score >= 35) return "SKILLED"
-    if (score >= 20) return "ACTIVE"
-    return "BEGINNER"
+  const getSkillLevel = (score: number, chainId: number) => {
+    const chainRank = CHAIN_RANKS[chainId] || "Based"
+    return chainRank
   }
 
   const getScoreColor = (score: number) => {
     return "text-black"
   }
 
-  const skillLevel = getSkillLevel(chainScore)
+  const skillLevel = getSkillLevel(chainScore, dominantChain.chainId)
 
   const hasTopToken =
     data.tokens?.topTokensByTransactionCount?.[0]?.symbol &&
@@ -191,15 +240,20 @@ export function PokemonCard({ data, address, isLoading }: PokemonCardProps) {
         <div className="text-center space-y-6">
           <div className="relative mx-auto" data-score-circle-wrapper>
             <div
-              className="w-48 h-48 border-8 border-foreground rounded-full relative overflow-hidden bg-crosshatch-light flex items-center justify-center"
+              className="w-48 h-48 border-8 border-foreground rounded-full relative overflow-hidden flex items-center justify-center"
               data-score-circle
+              style={{
+                background: `linear-gradient(135deg, ${dominantChain.gradientFrom} 0%, ${dominantChain.gradientVia} 50%, ${dominantChain.gradientTo} 100%)`,
+              }}
             >
               <div
-                className="absolute inset-0 opacity-10 pointer-events-none"
+                className="absolute inset-0 pointer-events-none"
                 style={{
-                  background: `radial-gradient(circle, var(--foreground) 0%, transparent 70%)`,
+                  background: `radial-gradient(circle at 30% 30%, ${dominantChain.shineColor} 0%, transparent 60%)`,
+                  animation: "pulse-glow 3s ease-in-out infinite",
                 }}
               />
+              <div className="absolute inset-0 bg-crosshatch-light opacity-5 pointer-events-none" />
               <div className="flex flex-col items-center justify-center gap-2 relative z-10">
                 <div className={`text-6xl font-black leading-none ${getScoreColor(chainScore)}`}>{animatedScore}</div>
                 <p className="text-sm font-bold uppercase tracking-wider text-black/60 leading-none">Score</p>
@@ -207,12 +261,10 @@ export function PokemonCard({ data, address, isLoading }: PokemonCardProps) {
             </div>
             <div className="absolute -top-2 -right-2 w-16 h-16 bg-background border-4 border-foreground rounded-full flex items-center justify-center shadow-lg overflow-hidden">
               {dominantChain.logoType === "svg" ? (
-                // Base logo - inline SVG matching landing page
                 <svg viewBox="0 0 111 111" fill="none" xmlns="http://www.w3.org/2000/svg" className="w-10 h-10">
                   <rect width="111" height="111" rx="22" fill="#0052FF" />
                 </svg>
               ) : dominantChain.logo ? (
-                // Other chain logos - using Image component
                 <Image
                   src={dominantChain.logo || "/placeholder.svg"}
                   alt={dominantChain.name}
@@ -234,8 +286,11 @@ export function PokemonCard({ data, address, isLoading }: PokemonCardProps) {
           </div>
           <div className="h-2 border-2 border-foreground rounded overflow-hidden bg-background">
             <div
-              className="h-full bg-foreground transition-all duration-1500 ease-out"
-              style={{ width: `${animatedScore}%` }}
+              className="h-full transition-all duration-1500 ease-out"
+              style={{
+                width: `${animatedScore}%`,
+                background: `linear-gradient(90deg, ${dominantChain.gradientFrom} 0%, ${dominantChain.gradientVia} 100%)`,
+              }}
             />
           </div>
         </div>
