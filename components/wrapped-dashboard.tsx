@@ -139,6 +139,10 @@ export function WrappedDashboard({ manualAddress }: WrappedDashboardProps) {
             ) : (
               <p className="text-sm font-mono text-muted-foreground animate-pulse">Finalizing...</p>
             )}
+
+            <p className="text-xs font-mono text-muted-foreground/70 mt-4 px-4 leading-relaxed">
+              Data may be inaccurate due to reliance on multiple APIs, but the card looks based AF.
+            </p>
           </div>
         </div>
       </div>
