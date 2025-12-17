@@ -46,12 +46,6 @@ const CHAIN_CONFIGS = {
     apiUrl: "https://api.etherscan.io/v2/api",
     useV2: true,
   },
-  katana: {
-    chainId: 747474,
-    name: "Katana",
-    apiUrl: "https://api.etherscan.io/v2/api",
-    useV2: true,
-  },
   hyperevm: {
     chainId: 999,
     name: "HyperEVM",
@@ -77,7 +71,7 @@ export class MultiChainService implements IBlockchainDataService {
     }
 
     this.apiKey = etherscanApiKey
-    this.chains = chains || ["ethereum", "base", "polygon", "arbitrum", "katana", "hyperevm"]
+    this.chains = chains || ["ethereum", "base", "polygon", "arbitrum", "hyperevm"]
     this.rateLimiter = new RateLimiter(3)
     this.progressCallback = onProgress
     console.log(`[v0] [MultiChain] Service initialized for chains: ${this.chains.join(", ")}`)

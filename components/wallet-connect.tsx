@@ -10,6 +10,7 @@ import { LogOut, Loader2, Trophy } from "lucide-react"
 import { useAddress } from "@coinbase/onchainkit/identity"
 import { base } from "viem/chains"
 import Link from "next/link"
+import Image from "next/image"
 
 interface WalletConnectProps {
   children: ReactNode
@@ -109,28 +110,12 @@ export function WalletConnect({ children, onManualAddress }: WalletConnectProps)
         />
 
         <div className="relative z-10 w-full max-w-2xl animate-blueprint-fade">
-          <div className="space-y-12 sm:space-y-16">
-            <div className="text-center space-y-8 sm:space-y-10">
-              <div className="inline-flex items-center justify-center group">
-                <div className="relative">
-                  <div
-                    className="absolute -inset-4 border border-foreground/10 rounded-full animate-ping"
-                    style={{ animationDuration: "3s" }}
-                  />
-                  <div className="absolute -inset-2 border border-foreground/20 rounded-full" />
-
-                  <div className="relative w-10 h-10 sm:w-12 sm:h-12 transition-transform duration-500 group-hover:scale-110">
-                    <svg viewBox="0 0 111 111" fill="none" xmlns="http://www.w3.org/2000/svg" className="w-full h-full">
-                      <rect width="111" height="111" rx="22" fill="#0052FF" />
-                    </svg>
-                  </div>
-                </div>
-              </div>
-
-              <div className="space-y-4">
+          <div className="space-y-8 sm:space-y-10">
+            <div className="text-center space-y-6 sm:space-y-8">
+              <div className="space-y-4 sm:space-y-5">
                 <h1 className="text-4xl sm:text-5xl md:text-6xl lg:text-7xl font-black tracking-tighter text-foreground uppercase leading-none">
-                  <span className="inline-block animate-blueprint-fade" style={{ animationDelay: "0.1s" }}>
-                    2025
+                  <span className="inline-block animate-blueprint-fade tracking-wide" style={{ animationDelay: "0.1s" }}>
+                    2025 Onchain
                   </span>
                   <br />
                   <span
@@ -141,120 +126,197 @@ export function WalletConnect({ children, onManualAddress }: WalletConnectProps)
                   </span>
                 </h1>
 
-                <div
-                  className="flex items-center justify-center gap-3 animate-blueprint-fade"
-                  style={{ animationDelay: "0.3s" }}
-                >
-                  <div
-                    className="h-px bg-foreground w-8 sm:w-12 origin-left animate-pulse"
-                    style={{ animationDuration: "2s" }}
-                  />
-                  <p className="text-xs sm:text-sm text-foreground/80 font-mono uppercase tracking-[0.2em] font-semibold">
-                    YOUR YEAR ON BASE
+                
+              </div>
+
+              <div className="animate-blueprint-fade" style={{ animationDelay: "0.35s" }}>
+                <div className="text-center mb-2 sm:mb-3">
+                  <p className="text-[10px] sm:text-xs text-foreground/50 font-mono uppercase tracking-wider">
+                    Supported Chains
                   </p>
-                  <div
-                    className="h-px bg-foreground w-8 sm:w-12 origin-right animate-pulse"
-                    style={{ animationDuration: "2s" }}
-                  />
+                </div>
+
+                <div className="flex items-center justify-center gap-1.5 sm:gap-2.5 max-w-3xl mx-auto px-4 mb-4 sm:mb-5">
+                  {/* Ethereum */}
+                  <div className="group flex flex-col items-center gap-1 p-1.5 sm:p-2 rounded-lg border border-foreground/5 bg-background/30 backdrop-blur hover:border-foreground/20 hover:bg-background/50 hover:scale-105 transition-all duration-300">
+                    <div className="relative w-6 h-6 sm:w-8 sm:h-8 transition-transform duration-300 group-hover:scale-110">
+                      <Image
+                        src="/images/eth-diamond-purple.png"
+                        alt="Ethereum"
+                        width={32}
+                        height={32}
+                        className="w-full h-full object-contain"
+                      />
+                    </div>
+                    <span className="text-[9px] sm:text-[10px] font-mono text-foreground/60 uppercase tracking-wider">
+                      ETH
+                    </span>
+                  </div>
+
+                  {/* Base */}
+                  <div className="group flex flex-col items-center gap-1 p-1.5 sm:p-2 rounded-lg border border-foreground/5 bg-background/30 backdrop-blur hover:border-foreground/20 hover:bg-background/50 hover:scale-105 transition-all duration-300">
+                    <div className="relative w-6 h-6 sm:w-8 sm:h-8 transition-transform duration-300 group-hover:scale-110">
+                      <svg
+                        viewBox="0 0 111 111"
+                        fill="none"
+                        xmlns="http://www.w3.org/2000/svg"
+                        className="w-full h-full"
+                      >
+                        <rect width="111" height="111" rx="22" fill="#0052FF" />
+                      </svg>
+                    </div>
+                    <span className="text-[9px] sm:text-[10px] font-mono text-foreground/60 uppercase tracking-wider">
+                      Base
+                    </span>
+                  </div>
+
+                  {/* Polygon */}
+                  <div className="group flex flex-col items-center gap-1 p-1.5 sm:p-2 rounded-lg border border-foreground/5 bg-background/30 backdrop-blur hover:border-foreground/20 hover:bg-background/50 hover:scale-105 transition-all duration-300">
+                    <div className="relative w-6 h-6 sm:w-8 sm:h-8 transition-transform duration-300 group-hover:scale-110">
+                      <Image
+                        src="/images/polygon-logo.svg"
+                        alt="Polygon"
+                        width={32}
+                        height={32}
+                        className="w-full h-full object-contain"
+                      />
+                    </div>
+                    <span className="text-[9px] sm:text-[10px] font-mono text-foreground/60 uppercase tracking-wider">
+                      Polygon
+                    </span>
+                  </div>
+
+                  {/* Arbitrum */}
+                  <div className="group flex flex-col items-center gap-1 p-1.5 sm:p-2 rounded-lg border border-foreground/5 bg-background/30 backdrop-blur hover:border-foreground/20 hover:bg-background/50 hover:scale-105 transition-all duration-300">
+                    <div className="relative w-6 h-6 sm:w-8 sm:h-8 transition-transform duration-300 group-hover:scale-110">
+                      <Image
+                        src="/images/arbitrum-logo.png"
+                        alt="Arbitrum"
+                        width={32}
+                        height={32}
+                        className="w-full h-full object-contain"
+                      />
+                    </div>
+                    <span className="text-[9px] sm:text-[10px] font-mono text-foreground/60 uppercase tracking-wider">
+                      Arbitrum
+                    </span>
+                  </div>
+
+                  {/* HyperEVM */}
+                  <div className="group flex flex-col items-center gap-1 p-1.5 sm:p-2 rounded-lg border border-foreground/5 bg-background/30 backdrop-blur hover:border-foreground/20 hover:bg-background/50 hover:scale-105 transition-all duration-300">
+                    <div className="relative w-6 h-6 sm:w-8 sm:h-8 transition-transform duration-300 group-hover:scale-110">
+                      <Image
+                        src="/images/hyperevm-mint.png"
+                        alt="HyperEVM"
+                        width={32}
+                        height={32}
+                        className="w-full h-full object-contain"
+                      />
+                    </div>
+                    <span className="text-[9px] sm:text-[10px] font-mono text-foreground/60 uppercase tracking-wider">
+                      HyperEVM
+                    </span>
+                  </div>
                 </div>
               </div>
-            </div>
 
-            <div
-              className="bg-background/80 backdrop-blur-sm border-2 border-foreground rounded-2xl p-6 sm:p-8 md:p-10 relative shadow-[6px_6px_0_0_rgba(0,71,187,0.12)] transition-shadow hover:shadow-[8px_8px_0_0_rgba(0,71,187,0.18)] animate-blueprint-fade"
-              style={{ animationDelay: "0.4s" }}
-            >
-              <div className="absolute top-2 left-2 w-4 h-4 border-l-2 border-t-2 border-foreground/30 transition-opacity group-hover:opacity-100" />
-              <div className="absolute top-2 right-2 w-4 h-4 border-r-2 border-t-2 border-foreground/30 transition-opacity group-hover:opacity-100" />
-              <div className="absolute bottom-2 left-2 w-4 h-4 border-l-2 border-b-2 border-foreground/30 transition-opacity group-hover:opacity-100" />
-              <div className="absolute bottom-2 right-2 w-4 h-4 border-r-2 border-b-2 border-foreground/30 transition-opacity group-hover:opacity-100" />
+              <div
+                className="bg-background/80 backdrop-blur-sm border-2 border-foreground rounded-2xl p-6 sm:p-8 md:p-10 relative shadow-[6px_6px_0_0_rgba(0,71,187,0.12)] transition-shadow hover:shadow-[8px_8px_0_0_rgba(0,71,187,0.18)] animate-blueprint-fade"
+                style={{ animationDelay: "0.4s" }}
+              >
+                <div className="absolute top-2 left-2 w-4 h-4 border-l-2 border-t-2 border-foreground/30 transition-opacity group-hover:opacity-100" />
+                <div className="absolute top-2 right-2 w-4 h-4 border-r-2 border-t-2 border-foreground/30 transition-opacity group-hover:opacity-100" />
+                <div className="absolute bottom-2 left-2 w-4 h-4 border-l-2 border-b-2 border-foreground/30 transition-opacity group-hover:opacity-100" />
+                <div className="absolute bottom-2 right-2 w-4 h-4 border-r-2 border-b-2 border-foreground/30 transition-opacity group-hover:opacity-100" />
 
-              <div className="space-y-5 sm:space-y-6">
-                <div className="relative group">
-                  <Input
-                    type="text"
-                    placeholder="0x... or username.base.eth"
-                    value={manualAddress}
-                    onChange={(e) => setManualAddress(e.target.value)}
-                    onKeyPress={handleKeyPress}
-                    className="h-12 sm:h-14 font-mono text-sm sm:text-base border-2 border-foreground/20 rounded-xl focus-visible:ring-0 focus-visible:ring-offset-0 focus-visible:border-foreground bg-background/50 backdrop-blur uppercase placeholder:text-foreground/20 placeholder:lowercase transition-all duration-300"
-                  />
-                  <div className="absolute right-3 top-1/2 -translate-y-1/2 opacity-0 group-focus-within:opacity-100 transition-opacity duration-300">
-                    {isResolvingBaseName ? (
-                      <Loader2 className="w-4 h-4 animate-spin text-foreground" />
-                    ) : (
-                      <div className="w-2 h-2 bg-foreground rounded-full animate-pulse" />
-                    )}
-                  </div>
-                </div>
-
-                {isBaseName && resolvedAddress && (
-                  <div className="px-4 py-2 bg-foreground/5 border border-foreground/10 rounded-lg">
-                    <p className="text-xs font-mono text-foreground/60 mb-1">Resolves to:</p>
-                    <p className="text-sm font-mono text-foreground break-all overflow-wrap-anywhere">
-                      {resolvedAddress}
-                    </p>
-                  </div>
-                )}
-
-                {isBaseName && !isResolvingBaseName && !resolvedAddress && manualAddress.length > 3 && (
-                  <div className="px-4 py-2 bg-red-500/10 border border-red-500/20 rounded-lg">
-                    <p className="text-xs font-mono text-red-500">Base Name not found</p>
-                  </div>
-                )}
-
-                <Button
-                  onClick={handleManualAddressSubmit}
-                  size="lg"
-                  disabled={!trimmedAddress || isSubmitting || isResolvingBaseName || (isBaseName && !resolvedAddress)}
-                  className="w-full h-12 sm:h-14 text-base sm:text-lg font-black uppercase bg-foreground hover:bg-foreground/90 text-background border-2 border-foreground rounded-xl transition-all duration-300 shadow-[3px_3px_0_0_rgba(0,71,187,0.2)] hover:shadow-[5px_5px_0_0_rgba(0,71,187,0.3)] hover:translate-x-[-2px] hover:translate-y-[-2px] active:shadow-[1px_1px_0_0_rgba(0,71,187,0.2)] active:translate-x-[2px] active:translate-y-[2px] disabled:opacity-30 disabled:cursor-not-allowed disabled:hover:translate-x-0 disabled:hover:translate-y-0 disabled:hover:shadow-[3px_3px_0_0_rgba(0,71,187,0.2)] relative overflow-hidden group"
-                >
-                  {isAnimating && (
-                    <div
-                      className="absolute inset-0 bg-background/20 animate-ping"
-                      style={{ animationDuration: "0.6s" }}
+                <div className="space-y-5 sm:space-y-6">
+                  <div className="relative group">
+                    <Input
+                      type="text"
+                      placeholder="0x... or username.base.eth"
+                      value={manualAddress}
+                      onChange={(e) => setManualAddress(e.target.value)}
+                      onKeyPress={handleKeyPress}
+                      className="h-12 sm:h-14 font-mono text-sm sm:text-base border-2 border-foreground/20 rounded-xl focus-visible:ring-0 focus-visible:ring-offset-0 focus-visible:border-foreground bg-background/50 backdrop-blur uppercase placeholder:text-foreground/20 placeholder:lowercase transition-all duration-300"
                     />
+                    <div className="absolute right-3 top-1/2 -translate-y-1/2 opacity-0 group-focus-within:opacity-100 transition-opacity duration-300">
+                      {isResolvingBaseName ? (
+                        <Loader2 className="w-4 h-4 animate-spin text-foreground" />
+                      ) : (
+                        <div className="w-2 h-2 bg-foreground rounded-full animate-pulse" />
+                      )}
+                    </div>
+                  </div>
+
+                  {isBaseName && resolvedAddress && (
+                    <div className="px-4 py-2 bg-foreground/5 border border-foreground/10 rounded-lg">
+                      <p className="text-xs font-mono text-foreground/60 mb-1">Resolves to:</p>
+                      <p className="text-sm font-mono text-foreground break-all overflow-wrap-anywhere">
+                        {resolvedAddress}
+                      </p>
+                    </div>
                   )}
 
-                  <span className="relative z-10 flex items-center gap-2">
-                    {isSubmitting ? (
-                      <>
-                        <div className="w-4 h-4 border-2 border-background/30 border-t-background rounded-full animate-spin" />
-                        Processing...
-                      </>
-                    ) : isResolvingBaseName ? (
-                      <>
-                        <Loader2 className="w-4 h-4 animate-spin" />
-                        Resolving Base Name...
-                      </>
-                    ) : (
-                      // Changed button text from "Generate Onchain Wrapped" to "Generate Base Wrapped"
-                      "Generate Base Wrapped"
+                  {isBaseName && !isResolvingBaseName && !resolvedAddress && manualAddress.length > 3 && (
+                    <div className="px-4 py-2 bg-red-500/10 border border-red-500/20 rounded-lg">
+                      <p className="text-xs font-mono text-red-500">Base Name not found</p>
+                    </div>
+                  )}
+
+                  <Button
+                    onClick={handleManualAddressSubmit}
+                    size="lg"
+                    disabled={
+                      !trimmedAddress || isSubmitting || isResolvingBaseName || (isBaseName && !resolvedAddress)
+                    }
+                    className="w-full h-12 sm:h-14 text-base sm:text-lg font-black uppercase bg-foreground hover:bg-foreground/90 text-background border-2 border-foreground rounded-xl transition-all duration-300 shadow-[3px_3px_0_0_rgba(0,71,187,0.2)] hover:shadow-[5px_5px_0_0_rgba(0,71,187,0.3)] hover:translate-x-[-2px] hover:translate-y-[-2px] active:shadow-[1px_1px_0_0_rgba(0,71,187,0.2)] active:translate-x-[2px] active:translate-y-[2px] disabled:opacity-30 disabled:cursor-not-allowed disabled:hover:translate-x-0 disabled:hover:translate-y-0 disabled:hover:shadow-[3px_3px_0_0_rgba(0,71,187,0.2)] relative overflow-hidden group"
+                  >
+                    {isAnimating && (
+                      <div
+                        className="absolute inset-0 bg-background/20 animate-ping"
+                        style={{ animationDuration: "0.6s" }}
+                      />
                     )}
-                  </span>
-                  <div className="absolute inset-0 bg-background/10 translate-y-full group-hover:translate-y-0 transition-transform duration-300" />
-                </Button>
 
-                <p className="text-center text-xs text-foreground/70 font-mono uppercase tracking-wider font-semibold">
-                  Enter wallet address or Base Name
-                </p>
+                    <span className="relative z-10 flex items-center gap-2">
+                      {isSubmitting ? (
+                        <>
+                          <div className="w-4 h-4 border-2 border-background/30 border-t-background rounded-full animate-spin" />
+                          Processing...
+                        </>
+                      ) : isResolvingBaseName ? (
+                        <>
+                          <Loader2 className="w-4 h-4 animate-spin" />
+                          Resolving Base Name...
+                        </>
+                      ) : (
+                        "Generate Wrapped"
+                      )}
+                    </span>
+                    <div className="absolute inset-0 bg-background/10 translate-y-full group-hover:translate-y-0 transition-transform duration-300" />
+                  </Button>
+
+                  <p className="text-center text-xs text-foreground/70 font-mono uppercase tracking-wider font-semibold">
+                    Enter an EVM wallet address.
+                  </p>
+                </div>
               </div>
-            </div>
 
-            <div className="text-center animate-blueprint-fade" style={{ animationDelay: "0.5s" }}>
-              <div className="inline-flex items-center gap-2 px-4 py-2 border border-foreground/10 rounded-full">
-                <div
-                  className="w-1.5 h-1.5 bg-foreground/40 rounded-full animate-pulse"
-                  style={{ animationDuration: "2s" }}
-                />
-                <a
-                  href="https://x.com/ninja_writer21"
-                  target="_blank"
-                  rel="noopener noreferrer"
-                  className="text-xs text-foreground/70 hover:text-foreground/90 font-mono uppercase tracking-widest transition-colors font-semibold"
-                >
-                  Made with &lt;3 by Uddalak
-                </a>
+              <div className="text-center animate-blueprint-fade mt-5 sm:mt-6" style={{ animationDelay: "0.5s" }}>
+                <div className="inline-flex items-center gap-2 px-4 py-2 border border-foreground/10 rounded-full">
+                  <div
+                    className="w-1.5 h-1.5 bg-foreground/40 rounded-full animate-pulse"
+                    style={{ animationDuration: "2s" }}
+                  />
+                  <a
+                    href="https://x.com/ninja_writer21"
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    className="text-xs text-foreground/70 hover:text-foreground/90 font-mono uppercase tracking-widest transition-colors font-semibold"
+                  >
+                    Made with &lt;3 by Uddalak
+                  </a>
+                </div>
               </div>
             </div>
           </div>

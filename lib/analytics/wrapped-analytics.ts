@@ -66,6 +66,12 @@ export class WrappedAnalytics {
       nfts: nftAnalytics,
       defi: defiAnalytics,
       social: socialAnalytics,
+      // Added insights object for new metrics
+      insights: {
+        uniqueWalletsInteracted: socialAnalytics.uniqueWalletsInteractedWith,
+        topReceivedTransactions: [], // Placeholder, will be populated by transaction analysis if needed
+        topSentTransactions: [], // Placeholder
+      },
     })
 
     // Detect milestones
@@ -270,6 +276,8 @@ export class WrappedAnalytics {
 
     // Find largest transaction by value or gas cost
     let largestTransaction = null
+    let topSentTransactions: WalletTransaction[] = []
+    let topReceivedTransactions: WalletTransaction[] = []
 
     // First, look for transactions with actual ETH value (transfers of ETH)
     const ethTransactions = transactions
@@ -286,6 +294,8 @@ export class WrappedAnalytics {
         type: "ETH transfer",
         hash: tx.hash,
       }
+      // Populate top transactions for insights
+      topReceivedTransactions = ethTransactions.slice(0, 10)
     } else {
       const gasTransactions = transactions
         .filter((tx) => tx.gasUsed && tx.gasUsed !== "0")
@@ -318,6 +328,14 @@ export class WrappedAnalytics {
       }
     }
 
+    // Populate top sent transactions if not already done
+    if (topSentTransactions.length === 0) {
+      topSentTransactions = transactions
+        .filter((tx) => tx.status === "success" && tx.value && tx.value !== "0")
+        .sort((a, b) => Number(BigInt(b.value || "0") - BigInt(a.value || "0")))
+        .slice(0, 10)
+    }
+
     return {
       totalTransactions: transactions.length,
       successfulTransactions: successful.length,
@@ -328,6 +346,15 @@ export class WrappedAnalytics {
       mostActiveDay,
       transactionTypes,
       largestTransaction,
+      // These will be used by the scoring function
+      topSentTransactions: topSentTransactions.map((tx) => ({
+        ...tx,
+        valueUSD: ((Number(BigInt(tx.value || "0")) / 1e18) * this.ethPrice).toFixed(2),
+      })),
+      topReceivedTransactions: topReceivedTransactions.map((tx) => ({
+        ...tx,
+        valueUSD: ((Number(BigInt(tx.value || "0")) / 1e18) * this.ethPrice).toFixed(2),
+      })),
     }
   }
 
@@ -872,171 +899,224 @@ export class WrappedAnalytics {
   }
 
   calculateChainScore(data: Partial<OnchainWrappedData>): number {
-    console.log("[v0] [Scoring] Starting weighted chain score calculation...")
+    console.log("[v0] [Scoring] Starting dynamic weighted chain score calculation...")
 
-    // === HARD PRE-FILTERS (Applied Before Scoring) ===
-
-    // 1. Wallet Age Floor - Cap score for new wallets
-    let walletAgePenalty = 1.0
-    let walletAgeDays = 0
-    if (data.summary?.firstTransactionDate) {
-      walletAgeDays = Math.floor((Date.now() - data.summary.firstTransactionDate.getTime()) / (1000 * 60 * 60 * 24))
-      if (walletAgeDays < 30) {
-        walletAgePenalty = 0.2 // Cap final score at 20 (20% of max)
-      }
-    }
-
-    // 2. Concentration Penalty - Penalize single protocol/token dominance
-    let concentrationPenalty = 1.0
+    // === EXTRACT KEY METRICS ===
     const totalTx = data.transactions?.totalTransactions || 0
     const totalVolume = Number.parseFloat(data.transactions?.totalValueTransferredUSD || "0")
+    const activeDays = data.summary?.totalDaysActive || 1
+    const uniqueWallets = data.insights?.uniqueWalletsInteracted || 0
 
-    // Check protocol concentration
-    if (data.defi?.topProtocols && data.defi.topProtocols.length > 0 && totalTx > 0) {
-      const topProtocolTx = data.defi.topProtocols[0]?.interactionCount || 0
-      const protocolConcentration = topProtocolTx / totalTx
-
-      if (protocolConcentration > 0.7) {
-        concentrationPenalty = 0.75
-      }
+    // Find biggest transaction value
+    let biggestTxValue = 0
+    if (data.insights?.topReceivedTransactions && data.insights.topReceivedTransactions.length > 0) {
+      biggestTxValue = Math.max(
+        ...data.insights.topReceivedTransactions.map((tx) => Number.parseFloat(tx.valueUSD || "0")),
+      )
+    }
+    if (data.insights?.topSentTransactions && data.insights.topSentTransactions.length > 0) {
+      const biggestSent = Math.max(
+        ...data.insights.topSentTransactions.map((tx) => Number.parseFloat(tx.valueUSD || "0")),
+      )
+      biggestTxValue = Math.max(biggestTxValue, biggestSent)
     }
 
-    // 3. Wash Spam Filter - Aggressive filtering of low-value spam
-    let washSpamPenalty = 1.0
-    const transactions = data.transactions?.totalTransactions || 0
-    const avgTxValue = totalVolume / Math.max(1, transactions) / 2500 // Convert USD to ETH estimate
+    const avgTxValue = totalVolume / Math.max(1, totalTx)
+    const txPerDay = totalTx / Math.max(1, activeDays)
 
-    if (avgTxValue < 0.005 && transactions > 50) {
-      washSpamPenalty = 0.6 // Heavy penalty for dust spam
-    }
-
-    console.log("[v0] [Scoring] Pre-filters applied:", {
-      walletAgeDays,
-      walletAgePenalty,
-      concentrationPenalty,
-      washSpamPenalty,
-      avgTxValueETH: avgTxValue.toFixed(4),
+    console.log("[v0] [Scoring] Key metrics:", {
+      totalTx,
+      totalVolume: totalVolume.toFixed(2),
+      activeDays,
+      uniqueWallets,
+      biggestTxValue: biggestTxValue.toFixed(2),
+      avgTxValue: avgTxValue.toFixed(2),
+      txPerDay: txPerDay.toFixed(2),
     })
 
-    // === WEIGHTED SCORE COMPONENTS (100 Total Points) ===
-    // New weights: Transactions 40%, Volume 30%, Active Days 30%
+    // === DYNAMIC SCORING WEIGHTS (Total: 100 points) ===
+    // Prioritizing actual usage metrics over wallet age
+    // 1. Transaction Count: 25 points
+    // 2. Total Volume: 30 points
+    // 3. Activity Consistency: 20 points
+    // 4. Biggest Transaction: 15 points
+    // 5. Wallet Interactions: 10 points
 
-    let transactionScore = 0 // 40 points max
-    let volumeScore = 0 // 30 points max
-    let activeDaysScore = 0 // 30 points max
+    let transactionScore = 0
+    let volumeScore = 0
+    let activityScore = 0
+    let biggestTxScore = 0
+    let walletInteractionScore = 0
 
-    // === 1. TRANSACTION SCORE (40 points) ===
-    // Logarithmic scaling to handle wide range of transaction counts
-    if (data.transactions) {
-      const txCount = data.transactions.totalTransactions || 0
+    // === 1. TRANSACTION COUNT SCORE (25 points) ===
+    // Logarithmic scaling: 10 tx = ~6 pts, 100 tx = ~12 pts, 1000 tx = ~19 pts, 10000 tx = ~25 pts
+    transactionScore = Math.min(25, Math.log10(totalTx + 1) * 6.25)
 
-      // Log scale: 10 tx = ~10 pts, 100 tx = ~20 pts, 1000 tx = ~30 pts, 10000 tx = ~40 pts
-      // Formula: min(40, log10(txCount + 1) * 10)
-      transactionScore = Math.min(40, Math.log10(txCount + 1) * 10)
+    console.log("[v0] [Scoring] Transaction score:", {
+      totalTx,
+      score: transactionScore.toFixed(2),
+      percentage: ((transactionScore / 25) * 100).toFixed(1) + "%",
+    })
 
-      console.log("[v0] [Scoring] Transaction score:", {
-        txCount,
-        score: transactionScore.toFixed(2),
-      })
-    }
+    // === 2. TOTAL VOLUME SCORE (30 points) ===
+    // Log scale: $1k = ~9 pts, $10k = ~12 pts, $100k = ~15 pts, $1M = ~18 pts, $10M = ~21 pts
+    volumeScore = Math.min(30, Math.log10(totalVolume + 1) * 4.3)
 
-    // === 2. VOLUME SCORE (30 points) ===
-    // Based on total value transferred in USD
-    if (data.transactions) {
-      const totalVolumeUSD = Number.parseFloat(data.transactions.totalValueTransferredUSD || "0")
-
-      // Log scale: $1k = ~9 pts, $10k = ~12 pts, $100k = ~15 pts, $1M = ~18 pts, $10M = ~21 pts, $100M+ = ~24 pts
-      // Formula: min(30, log10(volumeUSD + 1) * 4.3)
-      volumeScore = Math.min(30, Math.log10(totalVolumeUSD + 1) * 4.3)
-
-      // Quality bonus: If average transaction value is high, add up to 6 bonus points
-      const avgTxValueUSD = totalVolumeUSD / Math.max(1, transactions)
-      let qualityBonus = 0
-
-      if (avgTxValueUSD > 100) {
-        // $100+ avg = +2 pts, $1000+ avg = +4 pts, $10000+ avg = +6 pts
-        qualityBonus = Math.min(6, Math.log10(avgTxValueUSD / 100 + 1) * 3)
-      }
-
+    // Quality bonus: High average transaction value adds up to 6 bonus points
+    if (avgTxValue > 100) {
+      const qualityBonus = Math.min(6, Math.log10(avgTxValue / 100 + 1) * 3)
       volumeScore = Math.min(30, volumeScore + qualityBonus)
-
-      console.log("[v0] [Scoring] Volume score:", {
-        totalVolumeUSD: totalVolumeUSD.toFixed(2),
-        avgTxValueUSD: avgTxValueUSD.toFixed(2),
-        qualityBonus: qualityBonus.toFixed(2),
-        score: volumeScore.toFixed(2),
-      })
     }
 
-    // === 3. ACTIVE DAYS SCORE (30 points) ===
-    // Rewards consistent activity over time
-    if (data.summary) {
-      const activeDays = data.summary.totalDaysActive || 0
-      const longestStreak = data.summary.longestStreakDays || 0
-
-      // Active days contribute 24 points max (logarithmic)
-      // Formula: min(24, log10(days + 1) * 9.6)
-      // 10 days = ~9.6 pts, 30 days = ~14.5 pts, 100 days = ~19.2 pts, 365 days = ~24 pts
-      const daysScore = Math.min(24, Math.log10(activeDays + 1) * 9.6)
-
-      // Longest streak contributes 6 points max (logarithmic)
-      // Formula: min(6, log10(streak + 1) * 3)
-      // 7 days = ~2.5 pts, 30 days = ~4.5 pts, 100+ days = ~6 pts
-      const streakScore = Math.min(6, Math.log10(longestStreak + 1) * 3)
-
-      activeDaysScore = daysScore + streakScore
-
-      console.log("[v0] [Scoring] Active days score:", {
-        activeDays,
-        longestStreak,
-        daysScore: daysScore.toFixed(2),
-        streakScore: streakScore.toFixed(2),
-        totalScore: activeDaysScore.toFixed(2),
-      })
-    }
-
-    // === CALCULATE RAW SCORE ===
-    const rawScore = transactionScore + volumeScore + activeDaysScore
-
-    console.log("[v0] [Scoring] Raw component scores:", {
-      transactions: `${transactionScore.toFixed(2)}/40 (${((transactionScore / 40) * 100).toFixed(1)}%)`,
-      volume: `${volumeScore.toFixed(2)}/30 (${((volumeScore / 30) * 100).toFixed(1)}%)`,
-      activeDays: `${activeDaysScore.toFixed(2)}/30 (${((activeDaysScore / 30) * 100).toFixed(1)}%)`,
-      rawTotal: `${rawScore.toFixed(2)}/100`,
+    console.log("[v0] [Scoring] Volume score:", {
+      totalVolume: totalVolume.toFixed(2),
+      avgTxValue: avgTxValue.toFixed(2),
+      score: volumeScore.toFixed(2),
+      percentage: ((volumeScore / 30) * 100).toFixed(1) + "%",
     })
 
-    // === SCORE STABILIZERS ===
+    // === 3. ACTIVITY CONSISTENCY SCORE (20 points) ===
+    // Active days: 15 points max
+    const daysScore = Math.min(15, Math.log10(activeDays + 1) * 6)
 
-    // Inactivity Decay - slow decay up to max 15% for >30 days inactivity
+    // Longest streak: 5 points max
+    const longestStreak = data.summary?.longestStreakDays || 0
+    const streakScore = Math.min(5, Math.log10(longestStreak + 1) * 2.5)
+
+    activityScore = daysScore + streakScore
+
+    console.log("[v0] [Scoring] Activity score:", {
+      activeDays,
+      longestStreak,
+      score: activityScore.toFixed(2),
+      percentage: ((activityScore / 20) * 100).toFixed(1) + "%",
+    })
+
+    // === 4. BIGGEST TRANSACTION SCORE (15 points) ===
+    // $100 = ~3 pts, $1k = ~6 pts, $10k = ~9 pts, $100k = ~12 pts, $1M+ = ~15 pts
+    if (biggestTxValue > 0) {
+      biggestTxScore = Math.min(15, Math.log10(biggestTxValue + 1) * 3.75)
+    }
+
+    console.log("[v0] [Scoring] Biggest transaction score:", {
+      biggestTxValue: biggestTxValue.toFixed(2),
+      score: biggestTxScore.toFixed(2),
+      percentage: ((biggestTxScore / 15) * 100).toFixed(1) + "%",
+    })
+
+    // === 5. WALLET INTERACTION SCORE (10 points) ===
+    // 10 wallets = ~3 pts, 100 wallets = ~6 pts, 1000 wallets = ~9 pts, 10000+ = ~10 pts
+    if (uniqueWallets > 0) {
+      walletInteractionScore = Math.min(10, Math.log10(uniqueWallets + 1) * 2.5)
+    }
+
+    console.log("[v0] [Scoring] Wallet interaction score:", {
+      uniqueWallets,
+      score: walletInteractionScore.toFixed(2),
+      percentage: ((walletInteractionScore / 10) * 100).toFixed(1) + "%",
+    })
+
+    // === CALCULATE BASE SCORE ===
+    const baseScore = transactionScore + volumeScore + activityScore + biggestTxScore + walletInteractionScore
+
+    console.log("[v0] [Scoring] Base component scores:", {
+      transactions: `${transactionScore.toFixed(2)}/25`,
+      volume: `${volumeScore.toFixed(2)}/30`,
+      activity: `${activityScore.toFixed(2)}/20`,
+      biggestTx: `${biggestTxScore.toFixed(2)}/15`,
+      walletInteractions: `${walletInteractionScore.toFixed(2)}/10`,
+      baseTotal: `${baseScore.toFixed(2)}/100`,
+    })
+
+    // === DYNAMIC MODIFIERS ===
+
+    // 1. Wallet Age Bonus (not penalty!) - Rewards longevity but doesn't punish new high-activity wallets
+    let walletAgeMultiplier = 1.0
+    let walletAgeDays = 0
+
+    if (data.summary?.firstTransactionDate) {
+      walletAgeDays = Math.floor((Date.now() - data.summary.firstTransactionDate.getTime()) / (1000 * 60 * 60 * 24))
+
+      // Graduated bonus for wallet maturity:
+      // 0-30 days: No bonus (1.0x multiplier)
+      // 30-90 days: +5% bonus (1.05x)
+      // 90-180 days: +10% bonus (1.10x)
+      // 180+ days: +15% bonus (1.15x)
+      if (walletAgeDays >= 180) {
+        walletAgeMultiplier = 1.15
+      } else if (walletAgeDays >= 90) {
+        walletAgeMultiplier = 1.1
+      } else if (walletAgeDays >= 30) {
+        walletAgeMultiplier = 1.05
+      }
+    }
+
+    // 2. Bot/Spam Detection - Only penalize obvious spam patterns
+    let spamPenalty = 1.0
+
+    // Very aggressive bot: >500 tx/day with <$1 avg value
+    if (txPerDay > 500 && avgTxValue < 1) {
+      spamPenalty = 0.5
+      console.log("[v0] [Scoring] Severe spam pattern detected")
+    }
+    // Moderate spam: >200 tx/day with <$5 avg value
+    else if (txPerDay > 200 && avgTxValue < 5) {
+      spamPenalty = 0.7
+      console.log("[v0] [Scoring] Moderate spam pattern detected")
+    }
+    // Dust spam: <$0.01 avg with >100 tx
+    else if (avgTxValue < 0.01 && totalTx > 100) {
+      spamPenalty = 0.4
+      console.log("[v0] [Scoring] Dust spam detected")
+    }
+
+    // 3. High-Value Activity Bonus - Reward wallets with significant volume
+    let highValueBonus = 1.0
+
+    if (totalVolume > 1000000) {
+      // $1M+ volume: +20% bonus
+      highValueBonus = 1.2
+    } else if (totalVolume > 100000) {
+      // $100K+ volume: +10% bonus
+      highValueBonus = 1.1
+    } else if (totalVolume > 10000) {
+      // $10K+ volume: +5% bonus
+      highValueBonus = 1.05
+    }
+
+    // 4. Inactivity Decay - Minimal impact for recent inactivity
     let inactivityDecay = 1.0
     if (data.summary?.lastTransactionDate) {
       const daysSinceActivity = Math.floor(
         (Date.now() - data.summary.lastTransactionDate.getTime()) / (1000 * 60 * 60 * 24),
       )
 
-      if (daysSinceActivity > 30) {
-        // Linear decay from 30-395 days (1 year + 30), max 15% reduction
-        const decayFactor = Math.min(0.15, ((daysSinceActivity - 30) / 365) * 0.15)
+      // Only decay after 60 days of inactivity (was 30), max 10% reduction (was 15%)
+      if (daysSinceActivity > 60) {
+        const decayFactor = Math.min(0.1, ((daysSinceActivity - 60) / 365) * 0.1)
         inactivityDecay = 1 - decayFactor
       }
     }
 
-    // Apply all penalties and stabilizers
-    let finalScore = rawScore * walletAgePenalty * concentrationPenalty * washSpamPenalty * inactivityDecay
+    console.log("[v0] [Scoring] Dynamic modifiers:", {
+      walletAgeDays,
+      walletAgeMultiplier: walletAgeMultiplier.toFixed(2),
+      spamPenalty: spamPenalty.toFixed(2),
+      highValueBonus: highValueBonus.toFixed(2),
+      inactivityDecay: inactivityDecay.toFixed(2),
+    })
 
-    // Clamp to 0-100 and round
+    // === CALCULATE FINAL SCORE ===
+    let finalScore = baseScore * walletAgeMultiplier * spamPenalty * highValueBonus * inactivityDecay
+
+    // Clamp to 100 and round
     finalScore = Math.min(100, Math.max(0, Math.round(finalScore)))
 
     console.log("[v0] [Scoring] Final score calculation:", {
-      rawScore: rawScore.toFixed(2),
-      penalties: {
-        walletAge: `${(walletAgePenalty * 100).toFixed(0)}%`,
-        concentration: `${(concentrationPenalty * 100).toFixed(0)}%`,
-        washSpam: `${(washSpamPenalty * 100).toFixed(0)}%`,
-        inactivity: `${(inactivityDecay * 100).toFixed(0)}%`,
-      },
-      finalScore,
-      breakdown: `${transactionScore.toFixed(0)}tx + ${volumeScore.toFixed(0)}vol + ${activeDaysScore.toFixed(0)}days = ${rawScore.toFixed(0)} * penalties = ${finalScore}`,
+      baseScore: baseScore.toFixed(2),
+      afterMultipliers: finalScore.toFixed(2),
+      improvement:
+        finalScore > baseScore ? `+${(finalScore - baseScore).toFixed(2)}` : `-${(baseScore - finalScore).toFixed(2)}`,
     })
 
     return finalScore
@@ -1140,6 +1220,9 @@ export async function computeWrappedAnalytics(rawData: any): Promise<OnchainWrap
           type: "no transactions",
           hash: "",
         },
+        // Fallback for top transactions if error occurs
+        topSentTransactions: [],
+        topReceivedTransactions: [],
       },
       tokens: {
         uniqueTokensInteracted: 0,
@@ -1179,6 +1262,12 @@ export async function computeWrappedAnalytics(rawData: any): Promise<OnchainWrap
       },
       milestones: [],
       topCounterparties: [],
+      // Fallback for insights
+      insights: {
+        uniqueWalletsInteracted: 0,
+        topReceivedTransactions: [],
+        topSentTransactions: [],
+      },
     }
   }
 }

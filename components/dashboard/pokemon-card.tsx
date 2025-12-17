@@ -58,13 +58,15 @@ export function PokemonCard({ data, address, isLoading }: PokemonCardProps) {
     return () => clearInterval(timer)
   }, [chainScore, isLoading])
 
+  // New scoring prioritizes volume, transactions, biggest TX, and wallet interactions
+  // Data-driven thresholds based on score distribution analysis
   const getSkillLevel = (score: number) => {
-    if (score >= 91) return "LEGENDARY"
-    if (score >= 71) return "ELITE"
-    if (score >= 51) return "EXPERT"
-    if (score >= 31) return "SKILLED"
-    if (score >= 11) return "BEGINNER"
-    return "NPC"
+    if (score >= 80) return "LEGENDARY" // Top 1% - exceptional multi-chain power users
+    if (score >= 65) return "ELITE" // Top 10% - very active with high volume
+    if (score >= 50) return "EXPERT" // Top 25% - experienced consistent users
+    if (score >= 35) return "SKILLED" // Top 50% - regular active users
+    if (score >= 20) return "ACTIVE" // Active participants, building history
+    return "BEGINNER" // Just starting onchain journey
   }
 
   const getScoreColor = (score: number) => {

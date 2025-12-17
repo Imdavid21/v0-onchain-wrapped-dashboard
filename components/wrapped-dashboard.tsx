@@ -50,26 +50,26 @@ export function WrappedDashboard({ manualAddress }: WrappedDashboardProps) {
       let stepMessage = ""
       let chainName = ""
 
-      if (elapsed < 36) {
+      if (elapsed < 30) {
         const chainIndex = Math.floor(elapsed / 6)
-        const chains = ["Ethereum", "Base", "Polygon", "Arbitrum", "Katana", "HyperEVM"]
+        const chains = ["Ethereum", "Base", "Polygon", "Arbitrum", "HyperEVM"]
         chainName = chains[Math.min(chainIndex, chains.length - 1)]
-        estimatedProgress = (elapsed / 36) * 33
+        estimatedProgress = (elapsed / 30) * 33
         stepMessage = "Fetching transactions"
-      } else if (elapsed < 66) {
-        const chainIndex = Math.floor((elapsed - 36) / 5)
-        const chains = ["Ethereum", "Base", "Polygon", "Arbitrum", "Katana", "HyperEVM"]
+      } else if (elapsed < 55) {
+        const chainIndex = Math.floor((elapsed - 30) / 5)
+        const chains = ["Ethereum", "Base", "Polygon", "Arbitrum", "HyperEVM"]
         chainName = chains[Math.min(chainIndex, chains.length - 1)]
-        estimatedProgress = 33 + ((elapsed - 36) / 30) * 22
+        estimatedProgress = 33 + ((elapsed - 30) / 25) * 22
         stepMessage = "Fetching token balances"
-      } else if (elapsed < 102) {
-        const chainIndex = Math.floor((elapsed - 66) / 6)
-        const chains = ["Ethereum", "Base", "Polygon", "Arbitrum", "Katana", "HyperEVM"]
+      } else if (elapsed < 85) {
+        const chainIndex = Math.floor((elapsed - 55) / 6)
+        const chains = ["Ethereum", "Base", "Polygon", "Arbitrum", "HyperEVM"]
         chainName = chains[Math.min(chainIndex, chains.length - 1)]
-        estimatedProgress = 55 + ((elapsed - 66) / 36) * 33
+        estimatedProgress = 55 + ((elapsed - 55) / 30) * 33
         stepMessage = "Fetching token transfers"
       } else {
-        estimatedProgress = 88 + Math.min(12, (elapsed - 102) * 0.5)
+        estimatedProgress = 88 + Math.min(12, (elapsed - 85) * 0.5)
         stepMessage = "Computing multi-chain analytics"
         chainName = ""
       }
@@ -128,8 +128,9 @@ export function WrappedDashboard({ manualAddress }: WrappedDashboardProps) {
               </div>
             </div>
 
-            <p className="text-sm font-mono text-muted-foreground">
-              Fetching from 6 chains: Ethereum, Base, Polygon, Arbitrum, Katana, HyperEVM
+            <p className="text-sm font-mono text-muted-foreground">Aggregating data from 5 chains</p>
+            <p className="text-xs font-mono text-muted-foreground/80 leading-relaxed">
+              Ethereum • Base • Polygon • Arbitrum • HyperEVM
             </p>
             <p className="text-xs font-mono text-muted-foreground/70">Rate limited to 3 calls/second</p>
 
