@@ -113,7 +113,7 @@ export function WalletConnect({ children, onManualAddress }: WalletConnectProps)
           <div className="space-y-8 sm:space-y-10">
             <div className="text-center space-y-6 sm:space-y-8">
               <div className="space-y-4 sm:space-y-5">
-                <h1 className="text-4xl sm:text-5xl md:text-6xl lg:text-7xl font-black tracking-tighter text-foreground uppercase leading-none">
+                <h1 className="text-4xl sm:text-5xl md:text-6xl lg:text-7xl font-black tracking-tighter text-black uppercase leading-none">
                   <span
                     className="inline-block animate-blueprint-fade tracking-wide"
                     style={{ animationDelay: "0.1s" }}
@@ -122,8 +122,15 @@ export function WalletConnect({ children, onManualAddress }: WalletConnectProps)
                   </span>
                   <br />
                   <span
-                    className="inline-block text-outlined-hatched animate-blueprint-fade"
-                    style={{ animationDelay: "0.2s" }}
+                    className="inline-block animate-blueprint-fade"
+                    style={{
+                      animationDelay: "0.2s",
+                      WebkitTextStroke: "2px black",
+                      WebkitTextFillColor: "transparent",
+                      backgroundImage: "linear-gradient(135deg, rgba(0,0,0,0.05) 0%, rgba(0,0,0,0.15) 100%)",
+                      WebkitBackgroundClip: "text",
+                      backgroundClip: "text",
+                    }}
                   >
                     WRAPPED
                   </span>
@@ -132,7 +139,7 @@ export function WalletConnect({ children, onManualAddress }: WalletConnectProps)
 
               <div className="animate-blueprint-fade" style={{ animationDelay: "0.35s" }}>
                 <div className="text-center mb-2 sm:mb-3">
-                  <p className="text-[10px] sm:text-xs text-foreground/50 font-mono uppercase tracking-wider">
+                  <p className="text-[10px] sm:text-xs text-black/50 font-mono uppercase tracking-wider">
                     Supported Chains
                   </p>
                 </div>
@@ -149,7 +156,7 @@ export function WalletConnect({ children, onManualAddress }: WalletConnectProps)
                         className="w-full h-full object-contain"
                       />
                     </div>
-                    <span className="text-[9px] sm:text-[10px] font-mono text-foreground/60 uppercase tracking-wider">
+                    <span className="text-[9px] sm:text-[10px] font-mono text-black/60 uppercase tracking-wider">
                       ETH
                     </span>
                   </div>
@@ -166,7 +173,7 @@ export function WalletConnect({ children, onManualAddress }: WalletConnectProps)
                         <rect width="111" height="111" rx="22" fill="#0052FF" />
                       </svg>
                     </div>
-                    <span className="text-[9px] sm:text-[10px] font-mono text-foreground/60 uppercase tracking-wider">
+                    <span className="text-[9px] sm:text-[10px] font-mono text-black/60 uppercase tracking-wider">
                       Base
                     </span>
                   </div>
@@ -182,7 +189,7 @@ export function WalletConnect({ children, onManualAddress }: WalletConnectProps)
                         className="w-full h-full object-contain"
                       />
                     </div>
-                    <span className="text-[9px] sm:text-[10px] font-mono text-foreground/60 uppercase tracking-wider">
+                    <span className="text-[9px] sm:text-[10px] font-mono text-black/60 uppercase tracking-wider">
                       Polygon
                     </span>
                   </div>
@@ -198,7 +205,7 @@ export function WalletConnect({ children, onManualAddress }: WalletConnectProps)
                         className="w-full h-full object-contain"
                       />
                     </div>
-                    <span className="text-[9px] sm:text-[10px] font-mono text-foreground/60 uppercase tracking-wider">
+                    <span className="text-[9px] sm:text-[10px] font-mono text-black/60 uppercase tracking-wider">
                       Arbitrum
                     </span>
                   </div>
@@ -214,7 +221,7 @@ export function WalletConnect({ children, onManualAddress }: WalletConnectProps)
                         className="w-full h-full object-contain"
                       />
                     </div>
-                    <span className="text-[9px] sm:text-[10px] font-mono text-foreground/60 uppercase tracking-wider">
+                    <span className="text-[9px] sm:text-[10px] font-mono text-black/60 uppercase tracking-wider">
                       HyperEVM
                     </span>
                   </div>
@@ -222,7 +229,7 @@ export function WalletConnect({ children, onManualAddress }: WalletConnectProps)
               </div>
 
               <div
-                className="bg-background/80 backdrop-blur-sm border-2 border-foreground rounded-2xl p-6 sm:p-8 md:p-10 relative shadow-[6px_6px_0_0_rgba(0,71,187,0.12)] transition-shadow hover:shadow-[8px_8px_0_0_rgba(0,71,187,0.18)] animate-blueprint-fade"
+                className="bg-background/80 backdrop-blur-sm border-2 border-foreground rounded-2xl p-6 sm:p-8 md:p-10 relative shadow-[6px_6px_0_0_rgba(0,0,0,0.08)] transition-shadow hover:shadow-[8px_8px_0_0_rgba(0,0,0,0.12)] animate-blueprint-fade"
                 style={{ animationDelay: "0.4s" }}
               >
                 <div className="absolute top-2 left-2 w-4 h-4 border-l-2 border-t-2 border-foreground/30 transition-opacity group-hover:opacity-100" />
@@ -242,19 +249,17 @@ export function WalletConnect({ children, onManualAddress }: WalletConnectProps)
                     />
                     <div className="absolute right-3 top-1/2 -translate-y-1/2 opacity-0 group-focus-within:opacity-100 transition-opacity duration-300">
                       {isResolvingBaseName ? (
-                        <Loader2 className="w-4 h-4 animate-spin text-foreground" />
+                        <Loader2 className="w-4 h-4 animate-spin text-black" />
                       ) : (
-                        <div className="w-2 h-2 bg-foreground rounded-full animate-pulse" />
+                        <div className="w-2 h-2 bg-black rounded-full animate-pulse" />
                       )}
                     </div>
                   </div>
 
                   {isBaseName && resolvedAddress && (
-                    <div className="px-4 py-2 bg-foreground/5 border border-foreground/10 rounded-lg">
-                      <p className="text-xs font-mono text-foreground/60 mb-1">Resolves to:</p>
-                      <p className="text-sm font-mono text-foreground break-all overflow-wrap-anywhere">
-                        {resolvedAddress}
-                      </p>
+                    <div className="px-4 py-2 bg-black/5 border border-black/10 rounded-lg">
+                      <p className="text-xs font-mono text-black/60 mb-1">Resolves to:</p>
+                      <p className="text-sm font-mono text-black break-all overflow-wrap-anywhere">{resolvedAddress}</p>
                     </div>
                   )}
 
@@ -270,7 +275,7 @@ export function WalletConnect({ children, onManualAddress }: WalletConnectProps)
                     disabled={
                       !trimmedAddress || isSubmitting || isResolvingBaseName || (isBaseName && !resolvedAddress)
                     }
-                    className="w-full h-12 sm:h-14 text-base sm:text-lg font-black uppercase bg-foreground hover:bg-foreground/90 text-background border-2 border-foreground rounded-xl transition-all duration-300 shadow-[3px_3px_0_0_rgba(0,71,187,0.2)] hover:shadow-[5px_5px_0_0_rgba(0,71,187,0.3)] hover:translate-x-[-2px] hover:translate-y-[-2px] active:shadow-[1px_1px_0_0_rgba(0,71,187,0.2)] active:translate-x-[2px] active:translate-y-[2px] disabled:opacity-30 disabled:cursor-not-allowed disabled:hover:translate-x-0 disabled:hover:translate-y-0 disabled:hover:shadow-[3px_3px_0_0_rgba(0,71,187,0.2)] relative overflow-hidden group"
+                    className="w-full h-12 sm:h-14 text-base sm:text-lg font-black uppercase bg-black hover:bg-black/90 text-white border-2 border-black rounded-xl transition-all duration-300 shadow-[3px_3px_0_0_rgba(0,0,0,0.15)] hover:shadow-[5px_5px_0_0_rgba(0,0,0,0.2)] hover:translate-x-[-2px] hover:translate-y-[-2px] active:shadow-[1px_1px_0_0_rgba(0,0,0,0.15)] active:translate-x-[2px] active:translate-y-[2px] disabled:opacity-30 disabled:cursor-not-allowed disabled:hover:translate-x-0 disabled:hover:translate-y-0 disabled:hover:shadow-[3px_3px_0_0_rgba(0,0,0,0.15)] relative overflow-hidden group"
                   >
                     {isAnimating && (
                       <div
@@ -297,23 +302,23 @@ export function WalletConnect({ children, onManualAddress }: WalletConnectProps)
                     <div className="absolute inset-0 bg-background/10 translate-y-full group-hover:translate-y-0 transition-transform duration-300" />
                   </Button>
 
-                  <p className="text-center text-xs text-foreground/70 font-mono uppercase tracking-wider font-semibold">
+                  <p className="text-center text-xs text-black/70 font-mono uppercase tracking-wider font-semibold">
                     Enter an EVM wallet address.
                   </p>
                 </div>
               </div>
 
               <div className="text-center animate-blueprint-fade mt-5 sm:mt-6" style={{ animationDelay: "0.5s" }}>
-                <div className="inline-flex items-center gap-2 px-4 py-2 border border-foreground/10 rounded-full">
+                <div className="inline-flex items-center gap-2 px-4 py-2 border border-black/10 rounded-full">
                   <div
-                    className="w-1.5 h-1.5 bg-foreground/40 rounded-full animate-pulse"
+                    className="w-1.5 h-1.5 bg-black/40 rounded-full animate-pulse"
                     style={{ animationDuration: "2s" }}
                   />
                   <a
                     href="https://x.com/ninja_writer21"
                     target="_blank"
                     rel="noopener noreferrer"
-                    className="text-xs text-foreground/70 hover:text-foreground/90 font-mono uppercase tracking-widest transition-colors font-semibold"
+                    className="text-xs text-black/70 hover:text-black/90 font-mono uppercase tracking-widest transition-colors font-semibold"
                   >
                     Made with &lt;3 by Uddalak
                   </a>
@@ -328,13 +333,13 @@ export function WalletConnect({ children, onManualAddress }: WalletConnectProps)
 
   return (
     <>
-      <header className="fixed top-0 left-0 right-0 z-50 p-3 sm:p-4 bg-background/80 backdrop-blur-md border-b border-foreground/10">
+      <header className="fixed top-0 left-0 right-0 z-50 p-3 sm:p-4 bg-background/80 backdrop-blur-md border-b border-black/10">
         <div className="max-w-7xl mx-auto flex justify-between items-center">
           <Link href="/leaderboard" className="hidden sm:block">
             <Button
               variant="outline"
               size="sm"
-              className="gap-2 h-9 sm:h-10 px-3 sm:px-4 border border-foreground/20 bg-background/50 hover:bg-foreground hover:text-background transition-all font-mono rounded-lg text-xs sm:text-sm uppercase tracking-wide"
+              className="gap-2 h-9 sm:h-10 px-3 sm:px-4 border border-black/20 bg-background/50 hover:bg-black hover:text-background transition-all font-mono rounded-lg text-xs sm:text-sm uppercase tracking-wide"
             >
               <Trophy className="h-3 w-3 sm:h-4 sm:w-4" />
               <span className="hidden sm:inline">Leaderboard</span>
@@ -352,7 +357,7 @@ export function WalletConnect({ children, onManualAddress }: WalletConnectProps)
               }}
               variant="outline"
               size="sm"
-              className="gap-2 h-9 sm:h-10 px-3 sm:px-4 border border-foreground/20 bg-background/50 hover:bg-foreground hover:text-background transition-all font-mono rounded-lg text-xs sm:text-sm uppercase tracking-wide"
+              className="gap-2 h-9 sm:h-10 px-3 sm:px-4 border border-black/20 bg-background/50 hover:bg-black hover:text-background transition-all font-mono rounded-lg text-xs sm:text-sm uppercase tracking-wide"
             >
               <LogOut className="h-3 w-3 sm:h-4 sm:w-4" />
               <span className="hidden sm:inline">Clear</span>

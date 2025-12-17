@@ -92,9 +92,7 @@ export function PokemonCard({ data, address, isLoading }: PokemonCardProps) {
   }
 
   const getScoreColor = (score: number) => {
-    if (score >= 75) return "text-foreground"
-    if (score >= 50) return "text-foreground-90"
-    return "text-foreground-70"
+    return "text-black"
   }
 
   const skillLevel = getSkillLevel(chainScore)
@@ -175,10 +173,8 @@ export function PokemonCard({ data, address, isLoading }: PokemonCardProps) {
   const CardFront = () => (
     <div className="h-full flex flex-col justify-between relative z-10">
       <div className="space-y-2">
-        <p className="text-[11px] font-mono uppercase tracking-[0.15em] text-foreground-60 leading-none">
-          2025 Wrapped
-        </p>
-        <h1 className="text-3xl font-black uppercase tracking-tight leading-tight">
+        <p className="text-[11px] font-mono uppercase tracking-[0.15em] text-black/60 leading-none">2025 Wrapped</p>
+        <h1 className="text-3xl font-black uppercase tracking-tight leading-tight text-black">
           {isLoadingName ? (
             <span className="opacity-50">Loading...</span>
           ) : displayName ? (
@@ -206,7 +202,7 @@ export function PokemonCard({ data, address, isLoading }: PokemonCardProps) {
               />
               <div className="flex flex-col items-center justify-center gap-2 relative z-10">
                 <div className={`text-6xl font-black leading-none ${getScoreColor(chainScore)}`}>{animatedScore}</div>
-                <p className="text-sm font-bold uppercase tracking-wider opacity-60 leading-none">Score</p>
+                <p className="text-sm font-bold uppercase tracking-wider text-black/60 leading-none">Score</p>
               </div>
             </div>
             <div className="absolute -top-2 -right-2 w-16 h-16 bg-background border-4 border-foreground rounded-full flex items-center justify-center shadow-lg overflow-hidden">
@@ -233,8 +229,8 @@ export function PokemonCard({ data, address, isLoading }: PokemonCardProps) {
       <div className="space-y-3">
         <div className="border-2 border-foreground rounded-lg p-4 bg-background-80">
           <div className="flex items-center justify-between mb-2">
-            <p className="text-xs font-mono uppercase tracking-widest opacity-60">Skill Level</p>
-            <p className="text-xl font-black uppercase tracking-wide">{skillLevel}</p>
+            <p className="text-xs font-mono uppercase tracking-widest text-black/60">Skill Level</p>
+            <p className="text-xl font-black uppercase tracking-wide text-black">{skillLevel}</p>
           </div>
           <div className="h-2 border-2 border-foreground rounded overflow-hidden bg-background">
             <div
@@ -254,8 +250,8 @@ export function PokemonCard({ data, address, isLoading }: PokemonCardProps) {
   const CardBack = () => (
     <div className="h-full flex flex-col relative z-10">
       <div className="space-y-2 mb-6">
-        <h2 className="text-2xl font-black uppercase tracking-tight">Onchain Insights</h2>
-        <p className="text-xs font-mono uppercase tracking-wider opacity-60">2025 Activity Breakdown</p>
+        <h2 className="text-2xl font-black uppercase tracking-tight text-black">Onchain Insights</h2>
+        <p className="text-xs font-mono uppercase tracking-wider text-black/60">2025 Activity Breakdown</p>
       </div>
 
       <div className="flex-1 grid grid-cols-2 gap-3 overflow-y-auto scrollbar-thin">
@@ -265,13 +261,13 @@ export function PokemonCard({ data, address, isLoading }: PokemonCardProps) {
             className="border-2 border-foreground rounded-lg p-3 bg-background-80 hover:bg-secondary transition-all overflow-hidden"
           >
             <div className="flex items-start gap-2 mb-2">
-              <insight.icon className="w-4 h-4 flex-shrink-0 mt-0.5" strokeWidth={2.5} />
-              <span className="text-[10px] font-mono font-bold uppercase tracking-wider leading-tight">
+              <insight.icon className="w-4 h-4 flex-shrink-0 mt-0.5 text-black" strokeWidth={2.5} />
+              <span className="text-[10px] font-mono font-bold uppercase tracking-wider leading-tight text-black">
                 {insight.label}
               </span>
             </div>
             <div className="space-y-0.5 overflow-hidden">
-              <span className="text-lg font-black block break-words overflow-wrap-anywhere leading-tight">
+              <span className="text-lg font-black block break-words overflow-wrap-anywhere leading-tight text-black">
                 {insight.prefix}
                 {typeof insight.value === "string"
                   ? insight.value
@@ -293,18 +289,18 @@ export function PokemonCard({ data, address, isLoading }: PokemonCardProps) {
   const CardWrapper = ({ children, isFront }: { children: React.ReactNode; isFront: boolean }) => (
     <div
       data-card-side={isFront ? "front" : "back"}
-      className="absolute inset-0 bg-[#f1f5f9] border-4 border-foreground rounded-3xl p-8 overflow-visible shadow-2xl [backface-visibility:hidden]"
+      className="absolute inset-0 bg-white border-4 border-black rounded-3xl p-8 overflow-visible shadow-2xl [backface-visibility:hidden]"
       style={{
         transform: isFront ? "rotateY(0deg)" : "rotateY(180deg)",
-        backgroundColor: "#f1f5f9",
+        backgroundColor: "#ffffff",
         minHeight: "100%",
       }}
     >
-      <div className="absolute top-4 left-4 w-6 h-6 border-t-4 border-l-4 border-foreground opacity-30" />
-      <div className="absolute top-4 right-4 w-6 h-6 border-t-4 border-r-4 border-foreground opacity-30" />
-      <div className="absolute bottom-4 left-4 w-6 h-6 border-b-4 border-l-4 border-foreground opacity-30" />
-      <div className="absolute bottom-4 right-4 w-6 h-6 border-b-4 border-r-4 border-foreground opacity-30" />
-      <div className="absolute inset-0 bg-hatch opacity-[0.02] pointer-events-none" />
+      <div className="absolute top-4 left-4 w-6 h-6 border-t-4 border-l-4 border-black opacity-20" />
+      <div className="absolute top-4 right-4 w-6 h-6 border-t-4 border-r-4 border-black opacity-20" />
+      <div className="absolute bottom-4 left-4 w-6 h-6 border-b-4 border-l-4 border-black opacity-20" />
+      <div className="absolute bottom-4 right-4 w-6 h-6 border-b-4 border-r-4 border-black opacity-20" />
+      <div className="absolute inset-0 bg-hatch opacity-[0.015] pointer-events-none" />
       {children}
     </div>
   )

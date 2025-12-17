@@ -67,12 +67,12 @@ export function LeaderboardView() {
   }
 
   const getScoreColor = (score: number) => {
-    if (score >= 91) return "text-purple-600 dark:text-purple-400"
-    if (score >= 71) return "text-green-600 dark:text-green-400"
-    if (score >= 51) return "text-blue-600 dark:text-blue-400"
-    if (score >= 31) return "text-yellow-600 dark:text-yellow-400"
-    if (score >= 11) return "text-orange-600 dark:text-orange-400"
-    return "text-gray-600 dark:text-gray-400"
+    if (score >= 91) return "text-black"
+    if (score >= 71) return "text-black/90"
+    if (score >= 51) return "text-black/80"
+    if (score >= 31) return "text-black/70"
+    if (score >= 11) return "text-black/60"
+    return "text-black/50"
   }
 
   const getScoreLabel = (score: number) => {
@@ -239,10 +239,12 @@ export function LeaderboardView() {
                     </div>
                   </td>
                   <td className="p-4">
-                    <span className="text-2xl font-black">{entry.score}</span>
+                    <span className={`text-2xl font-black ${getScoreColor(entry.score)}`}>{entry.score}</span>
                   </td>
                   <td className="p-4">
-                    <span className="text-xs font-mono uppercase tracking-wider opacity-70">
+                    <span
+                      className={`text-xs font-mono uppercase tracking-wider opacity-70 ${getScoreColor(entry.score)}`}
+                    >
                       {getScoreLabel(entry.score)}
                     </span>
                   </td>

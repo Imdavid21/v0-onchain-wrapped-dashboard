@@ -139,7 +139,7 @@ export function WrappedDashboard({ manualAddress }: WrappedDashboardProps) {
           <div className="space-y-3">
             <h2 className="text-2xl font-black uppercase tracking-tight font-mono">{currentStep}</h2>
             {currentChain && (
-              <p className="text-base font-bold text-primary font-mono flex items-center justify-center gap-2">
+              <p className="text-base font-bold text-black font-mono flex items-center justify-center gap-2">
                 <span className="w-2 h-2 bg-primary rounded-full animate-pulse" />
                 {currentChain}
               </p>

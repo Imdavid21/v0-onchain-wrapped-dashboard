@@ -14,44 +14,44 @@
   box-shadow: 0 25px 50px -12px rgba(0, 0, 0, 0.2);
 }
 
-/* Replaced ALL oklch() colors with hex values for html2canvas compatibility */
+/* Converted all colors to black/white/grayscale theme */
 @theme inline {
-  --color-background: #f9f8f4;
-  --color-foreground: #0047bb;
-  --color-card: #ffffff;
-  --color-card-foreground: #1a1a1a;
+  --color-background: #ffffff;
+  --color-foreground: #000000;
+  --color-card: #fafafa;
+  --color-card-foreground: #000000;
   --color-popover: #ffffff;
-  --color-popover-foreground: #1a1a1a;
-  --color-primary: #262626;
-  --color-primary-foreground: #fafafa;
+  --color-popover-foreground: #000000;
+  --color-primary: #000000;
+  --color-primary-foreground: #ffffff;
   --color-secondary: #f5f5f5;
-  --color-secondary-foreground: #262626;
-  --color-muted: #f5f5f5;
-  --color-muted-foreground: #737373;
-  --color-accent: #f5f5f5;
-  --color-accent-foreground: #262626;
-  --color-destructive: #dc2626;
-  --color-destructive-foreground: #fafafa;
-  --color-border: #e5e5e5;
+  --color-secondary-foreground: #000000;
+  --color-muted: #f0f0f0;
+  --color-muted-foreground: #6b6b6b;
+  --color-accent: #e5e5e5;
+  --color-accent-foreground: #000000;
+  --color-destructive: #1a1a1a;
+  --color-destructive-foreground: #ffffff;
+  --color-border: #d4d4d4;
   --color-input: #e5e5e5;
-  --color-ring: #a3a3a3;
-  --color-chart-1: #f97316;
-  --color-chart-2: #3b82f6;
-  --color-chart-3: #8b5cf6;
-  --color-chart-4: #eab308;
-  --color-chart-5: #f59e0b;
+  --color-ring: #737373;
+  --color-chart-1: #1a1a1a;
+  --color-chart-2: #404040;
+  --color-chart-3: #666666;
+  --color-chart-4: #8c8c8c;
+  --color-chart-5: #b3b3b3;
   --radius-sm: 0.375rem;
   --radius-md: 0.5rem;
   --radius-lg: 0.625rem;
   --radius-xl: 0.75rem;
   --color-sidebar: #fafafa;
-  --color-sidebar-foreground: #1a1a1a;
-  --color-sidebar-primary: #262626;
-  --color-sidebar-primary-foreground: #fafafa;
+  --color-sidebar-foreground: #000000;
+  --color-sidebar-primary: #000000;
+  --color-sidebar-primary-foreground: #ffffff;
   --color-sidebar-accent: #f5f5f5;
-  --color-sidebar-accent-foreground: #262626;
-  --color-sidebar-border: #e5e5e5;
-  --color-sidebar-ring: #a3a3a3;
+  --color-sidebar-accent-foreground: #000000;
+  --color-sidebar-border: #d4d4d4;
+  --color-sidebar-ring: #737373;
 }
 
 :root {
@@ -90,40 +90,40 @@
   --sidebar-ring: var(--color-sidebar-ring);
 }
 
-/* Replaced ALL oklch() colors in dark mode with hex values */
+/* Converted dark mode colors to inverted grayscale */
 .dark {
-  --background: #252525;
-  --foreground: #fafafa;
-  --card: #252525;
-  --card-foreground: #fafafa;
-  --popover: #252525;
-  --popover-foreground: #fafafa;
-  --primary: #fafafa;
-  --primary-foreground: #343434;
-  --secondary: #454545;
-  --secondary-foreground: #fafafa;
-  --muted: #454545;
-  --muted-foreground: #b5b5b5;
-  --accent: #454545;
-  --accent-foreground: #fafafa;
-  --destructive: #dc2626;
-  --destructive-foreground: #fca5a5;
-  --border: #454545;
-  --input: #454545;
-  --ring: #707070;
-  --chart-1: #6366f1;
-  --chart-2: #22c55e;
-  --chart-3: #f59e0b;
-  --chart-4: #ec4899;
-  --chart-5: #f97316;
-  --sidebar: #343434;
-  --sidebar-foreground: #fafafa;
-  --sidebar-primary: #6366f1;
-  --sidebar-primary-foreground: #fafafa;
-  --sidebar-accent: #454545;
-  --sidebar-accent-foreground: #fafafa;
-  --sidebar-border: #454545;
-  --sidebar-ring: #707070;
+  --background: #0a0a0a;
+  --foreground: #ffffff;
+  --card: #1a1a1a;
+  --card-foreground: #ffffff;
+  --popover: #0a0a0a;
+  --popover-foreground: #ffffff;
+  --primary: #ffffff;
+  --primary-foreground: #0a0a0a;
+  --secondary: #262626;
+  --secondary-foreground: #ffffff;
+  --muted: #333333;
+  --muted-foreground: #a3a3a3;
+  --accent: #262626;
+  --accent-foreground: #ffffff;
+  --destructive: #e5e5e5;
+  --destructive-foreground: #0a0a0a;
+  --border: #404040;
+  --input: #262626;
+  --ring: #737373;
+  --chart-1: #e5e5e5;
+  --chart-2: #cccccc;
+  --chart-3: #999999;
+  --chart-4: #737373;
+  --chart-5: #4d4d4d;
+  --sidebar: #1a1a1a;
+  --sidebar-foreground: #ffffff;
+  --sidebar-primary: #ffffff;
+  --sidebar-primary-foreground: #0a0a0a;
+  --sidebar-accent: #262626;
+  --sidebar-accent-foreground: #ffffff;
+  --sidebar-border: #404040;
+  --sidebar-ring: #737373;
 }
 
 @layer base {
@@ -186,61 +186,61 @@ body {
   word-break: break-word;
 }
 
-/* Legacy-safe opacity utilities for html2canvas compatibility */
+/* Updated legacy opacity utilities to use black instead of blue */
 .bg-foreground-10 {
-  background-color: rgba(0, 71, 187, 0.1);
+  background-color: rgba(0, 0, 0, 0.1);
 }
 
 .dark .bg-foreground-10 {
-  background-color: rgba(250, 250, 250, 0.1);
+  background-color: rgba(255, 255, 255, 0.1);
 }
 
 .bg-foreground-20 {
-  background-color: rgba(0, 71, 187, 0.2);
+  background-color: rgba(0, 0, 0, 0.2);
 }
 
 .dark .bg-foreground-20 {
-  background-color: rgba(250, 250, 250, 0.2);
+  background-color: rgba(255, 255, 255, 0.2);
 }
 
 .bg-background-80 {
-  background-color: rgba(249, 248, 244, 0.8);
+  background-color: rgba(255, 255, 255, 0.8);
 }
 
 .dark .bg-background-80 {
-  background-color: rgba(37, 37, 37, 0.8);
+  background-color: rgba(10, 10, 10, 0.8);
 }
 
 .text-foreground-90 {
-  color: rgba(0, 71, 187, 0.9);
+  color: rgba(0, 0, 0, 0.9);
 }
 
 .dark .text-foreground-90 {
-  color: rgba(250, 250, 250, 0.9);
+  color: rgba(255, 255, 255, 0.9);
 }
 
 .text-foreground-70 {
-  color: rgba(0, 71, 187, 0.7);
+  color: rgba(0, 0, 0, 0.7);
 }
 
 .dark .text-foreground-70 {
-  color: rgba(250, 250, 250, 0.7);
+  color: rgba(255, 255, 255, 0.7);
 }
 
 .text-foreground-60 {
-  color: rgba(0, 71, 187, 0.6);
+  color: rgba(0, 0, 0, 0.6);
 }
 
 .dark .text-foreground-60 {
-  color: rgba(250, 250, 250, 0.6);
+  color: rgba(255, 255, 255, 0.6);
 }
 
 .fill-foreground-40 {
-  fill: rgba(0, 71, 187, 0.4);
+  fill: rgba(0, 0, 0, 0.4);
 }
 
 .dark .fill-foreground-40 {
-  fill: rgba(250, 250, 250, 0.4);
+  fill: rgba(255, 255, 255, 0.4);
 }
 
 /* ========================================
@@ -435,12 +435,12 @@ body {
   opacity: 0.5;
 }
 
-/* Blueprint Card */
+/* Updated blueprint card shadow to use grayscale */
 .blueprint-card {
-  background-color: rgba(249, 248, 244, 0.95);
+  background-color: rgba(255, 255, 255, 0.95);
   border: 3px solid var(--foreground);
   position: relative;
-  box-shadow: 5px 5px 0 0 rgba(0, 71, 187, 0.2);
+  box-shadow: 5px 5px 0 0 rgba(0, 0, 0, 0.15);
 }
 
 .blueprint-card::before {

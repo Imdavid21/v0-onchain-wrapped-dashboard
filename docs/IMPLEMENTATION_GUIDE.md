@@ -9,19 +9,16 @@ You need to configure the Coinbase Developer Platform (CDP) as your blockchain d
 #### Coinbase Developer Platform (CDP) ⭐
 - **Pros**: Official Coinbase integration, native Base support, reliable infrastructure, JSON-RPC API
 - **Setup**: Get Client API key from [CDP Portal](https://portal.cdp.coinbase.com/products/onchain-data)
-- **Env Vars**: `CDP_API_KEY_ID` (server-side only - Client API Key for JSON-RPC)
+- **Env Vars**: Server-side API keys configured via Vercel dashboard
 
 ### 2. Required Environment Variables
 
-Add these to your Vercel project or `.env.local`:
+Add these to your Vercel project via the Vars section in v0 or Vercel dashboard:
 
 ```bash
-# OnchainKit (Required - client-side)
-NEXT_PUBLIC_ONCHAINKIT_API_KEY=your_onchainkit_key
-
 # Coinbase Developer Platform (Required - SERVER SIDE ONLY)
 # Get your Client API Key from: https://portal.cdp.coinbase.com/products/onchain-data
-# IMPORTANT: Use CDP_API_KEY_ID (without NEXT_PUBLIC prefix) to keep it server-side only
+# IMPORTANT: Use server-side only keys (without NEXT_PUBLIC prefix)
 CDP_API_KEY_ID=your_cdp_client_api_key
 
 # Optional
@@ -32,6 +29,8 @@ NEXT_PUBLIC_SUPABASE_URL=your_supabase_url
 NEXT_PUBLIC_SUPABASE_ANON_KEY=your_anon_key
 SUPABASE_SERVICE_ROLE_KEY=your_service_role_key
 ```
+
+**Note**: OnchainKit and other client-side API keys are configured automatically via integrations.
 
 ### 3. Implementation Steps
 
