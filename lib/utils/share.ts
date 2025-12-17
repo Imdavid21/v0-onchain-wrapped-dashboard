@@ -1,5 +1,5 @@
 import type { WrappedData } from "@/types/onchain-wrapped"
-import html2canvas from "html2canvas-pro"
+import html2canvas from "html2canvas"
 
 /**
  * Converts the wrapped card DOM element into a high-quality image

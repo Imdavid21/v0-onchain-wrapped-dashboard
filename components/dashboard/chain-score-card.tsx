@@ -77,9 +77,9 @@ export function ChainScoreCard({ data, address, isLoading }: ChainScoreCardProps
   }
 
   const getScoreColor = (score: number) => {
-    if (score >= 75) return "text-black"
-    if (score >= 50) return "text-black/90"
-    return "text-black/70"
+    if (score >= 75) return "text-foreground"
+    if (score >= 50) return "text-foreground/90"
+    return "text-foreground/70"
   }
 
   const quickStats = [
@@ -155,7 +155,7 @@ export function ChainScoreCard({ data, address, isLoading }: ChainScoreCardProps
               </div>
               <h1 className="text-8xl font-black uppercase tracking-wider text-outlined-hatched leading-none mt-2 bg-foreground/10 rounded animate-pulse h-16 w-64" />
               <div className="inline-flex border-2 border-foreground/30 px-4 py-2 bg-background/10 rounded-lg">
-                <span className="font-mono text-sm font-bold uppercase tracking-wider text-black/30 h-4 w-32 bg-foreground/10 rounded animate-pulse" />
+                <span className="font-mono text-sm font-bold uppercase tracking-wider text-foreground/30 h-4 w-32 bg-foreground/10 rounded animate-pulse" />
               </div>
             </div>
           </div>
@@ -285,7 +285,7 @@ export function ChainScoreCard({ data, address, isLoading }: ChainScoreCardProps
             {/* Address badge - aligned with left text, more prominent */}
             {address && (
               <div className="inline-flex border-2 border-foreground px-4 py-2 bg-foreground/10 rounded-lg">
-                <span className="font-mono text-sm font-bold uppercase tracking-wider text-black">
+                <span className="font-mono text-sm font-bold uppercase tracking-wider text-foreground">
                   {isLoadingBaseName ? (
                     <span className="opacity-50">Loading...</span>
                   ) : baseName ? (
