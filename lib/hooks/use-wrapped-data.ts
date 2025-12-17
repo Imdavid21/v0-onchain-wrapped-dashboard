@@ -9,15 +9,27 @@ export function useWrappedData(address?: string) {
     queryFn: async () => {
       if (!address) throw new Error("No address provided")
 
+      console.log("[v0] [Hook] Fetching wrapped data for:", address)
+
       // Fetch data from API route
       const response = await fetch(`/api/wrapped/${address}`)
 
       if (!response.ok) {
-        const errorText = await response.text()
-        throw new Error("Failed to fetch wrapped data")
+        let errorMessage = "Failed to fetch wrapped data"
+        try {
+          const errorData = await response.json()
+          errorMessage = errorData.error || errorData.details || errorMessage
+          console.error("[v0] [Hook] API error:", errorMessage, errorData)
+        } catch (e) {
+          const errorText = await response.text()
+          console.error("[v0] [Hook] API error (text):", errorText)
+          errorMessage = errorText || `HTTP ${response.status}: ${response.statusText}`
+        }
+        throw new Error(errorMessage)
       }
 
       const rawData = await response.json()
+      console.log("[v0] [Hook] Successfully fetched wrapped data")
 
       // Data is already processed by the API route
       return rawData as OnchainWrappedData
@@ -25,5 +37,6 @@ export function useWrappedData(address?: string) {
     enabled: !!address,
     staleTime: 1000 * 60 * 5, // 5 minutes
     retry: 2,
+    retryDelay: (attemptIndex) => Math.min(1000 * 2 ** attemptIndex, 30000),
   })
 }
