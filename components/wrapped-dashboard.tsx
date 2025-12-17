@@ -7,7 +7,6 @@ import { TimelineCard } from "@/components/dashboard/timeline-card"
 import { FooterCard } from "@/components/dashboard/footer-card"
 import { Button } from "@/components/ui/button"
 import { useEffect, useState } from "react"
-import { saveToLeaderboard } from "@/lib/utils/leaderboard"
 import { useName } from "@coinbase/onchainkit/identity"
 import { base } from "viem/chains"
 import { PokemonCard } from "@/components/dashboard/pokemon-card"
@@ -21,8 +20,9 @@ export function WrappedDashboard({ manualAddress }: WrappedDashboardProps) {
   const address = manualAddress || connectedAddress
 
   const [loadingStartTime, setLoadingStartTime] = useState<number | null>(null)
-  const [estimatedTimeLeft, setEstimatedTimeLeft] = useState(10)
-  const [funMessage, setFunMessage] = useState("Scanning the blockchain...")
+  const [progressPercent, setProgressPercent] = useState(0)
+  const [currentStep, setCurrentStep] = useState("Initializing...")
+  const [currentChain, setCurrentChain] = useState<string>("")
 
   const { data: wrappedData, isLoading, error, refetch } = useWrappedData(address)
 
@@ -34,6 +34,9 @@ export function WrappedDashboard({ manualAddress }: WrappedDashboardProps) {
   useEffect(() => {
     if (isLoading && !loadingStartTime) {
       setLoadingStartTime(Date.now())
+      setProgressPercent(0)
+      setCurrentStep("Initializing multi-chain fetch...")
+      setCurrentChain("")
     }
   }, [isLoading, loadingStartTime])
 
@@ -42,103 +45,93 @@ export function WrappedDashboard({ manualAddress }: WrappedDashboardProps) {
 
     const interval = setInterval(() => {
       const elapsed = Math.floor((Date.now() - loadingStartTime) / 1000)
-      const remaining = Math.max(0, 10 - elapsed)
-      setEstimatedTimeLeft(remaining)
 
-      // Fun messages based on elapsed time
-      if (elapsed < 3) {
-        setFunMessage("Scanning the blockchain...")
-      } else if (elapsed < 6) {
-        setFunMessage("Analyzing your onchain activity...")
-      } else if (elapsed < 10) {
-        setFunMessage("Computing your score...")
-      } else if (elapsed < 15) {
-        setFunMessage("Almost there...")
-      } else if (elapsed < 20) {
-        setFunMessage("Phew, how based are you?!")
+      let estimatedProgress = 0
+      let stepMessage = ""
+      let chainName = ""
+
+      if (elapsed < 36) {
+        const chainIndex = Math.floor(elapsed / 6)
+        const chains = ["Ethereum", "Base", "Polygon", "Arbitrum", "Katana", "HyperEVM"]
+        chainName = chains[Math.min(chainIndex, chains.length - 1)]
+        estimatedProgress = (elapsed / 36) * 33
+        stepMessage = "Fetching transactions"
+      } else if (elapsed < 66) {
+        const chainIndex = Math.floor((elapsed - 36) / 5)
+        const chains = ["Ethereum", "Base", "Polygon", "Arbitrum", "Katana", "HyperEVM"]
+        chainName = chains[Math.min(chainIndex, chains.length - 1)]
+        estimatedProgress = 33 + ((elapsed - 36) / 30) * 22
+        stepMessage = "Fetching token balances"
+      } else if (elapsed < 102) {
+        const chainIndex = Math.floor((elapsed - 66) / 6)
+        const chains = ["Ethereum", "Base", "Polygon", "Arbitrum", "Katana", "HyperEVM"]
+        chainName = chains[Math.min(chainIndex, chains.length - 1)]
+        estimatedProgress = 55 + ((elapsed - 66) / 36) * 33
+        stepMessage = "Fetching token transfers"
       } else {
-        setFunMessage("This is taking longer than usual... but worth the wait!")
+        estimatedProgress = 88 + Math.min(12, (elapsed - 102) * 0.5)
+        stepMessage = "Computing multi-chain analytics"
+        chainName = ""
       }
-    }, 1000)
+
+      setProgressPercent(Math.min(99, estimatedProgress))
+      setCurrentStep(stepMessage)
+      setCurrentChain(chainName)
+    }, 500)
 
     return () => clearInterval(interval)
   }, [isLoading, loadingStartTime])
 
   useEffect(() => {
-    if (wrappedData && address && wrappedData?.summary?.chainScore !== undefined) {
-      const getSkillLevel = (score: number) => {
-        if (score >= 91) return "LEGENDARY"
-        if (score >= 71) return "ELITE"
-        if (score >= 51) return "EXPERT"
-        if (score >= 31) return "SKILLED"
-        if (score >= 11) return "BEGINNER"
-        return "NPC"
-      }
-
-      const skillLevel = getSkillLevel(wrappedData.summary.chainScore)
-
-      saveToLeaderboard(
-        address,
-        wrappedData.summary.chainScore,
-        skillLevel,
-        wrappedData.transactions?.totalTransactions || 0,
-        Number.parseFloat(wrappedData.transactions?.totalValueTransferredUSD || "0"),
-        wrappedData.summary?.totalDaysActive || 0,
-        basename || undefined,
-      ).catch((error) => {
-        console.error("[v0] Failed to save to leaderboard:", error)
-      })
+    if (wrappedData && !isLoading) {
+      setProgressPercent(100)
+      setCurrentStep("Complete!")
+      setCurrentChain("")
     }
-  }, [wrappedData, address, basename])
+  }, [wrappedData, isLoading])
 
   if (isLoading) {
-    const progress = Math.min(100, ((10 - estimatedTimeLeft) / 10) * 100)
-
     return (
       <div className="min-h-screen flex items-center justify-center p-4 bg-gradient-to-br from-background via-background to-muted/20">
         <div className="text-center space-y-8 max-w-md">
-          {/* Animated card outline */}
           <div className="relative inline-flex mx-auto">
             <div className="w-48 h-64 border-4 border-foreground/20 rounded-3xl relative overflow-hidden">
-              {/* Progress fill */}
               <div
-                className="absolute bottom-0 left-0 right-0 bg-gradient-to-t from-foreground/10 to-transparent transition-all duration-1000 ease-out"
-                style={{ height: `${progress}%` }}
+                className="absolute bottom-0 left-0 right-0 bg-gradient-to-t from-foreground/10 to-transparent transition-all duration-500 ease-out"
+                style={{ height: `${progressPercent}%` }}
               />
 
-              {/* Animated pattern */}
               <div className="absolute inset-0 bg-hatch opacity-[0.03] animate-pulse" />
 
-              {/* Spinner in center */}
               <div className="absolute inset-0 flex items-center justify-center">
                 <div className="relative">
                   <div className="w-16 h-16 border-3 border-foreground/20 rounded-full" />
                   <div className="absolute inset-0 w-16 h-16 border-3 border-foreground rounded-full animate-spin border-t-transparent" />
+                  <div className="absolute inset-0 flex items-center justify-center">
+                    <span className="text-xl font-bold">{Math.floor(progressPercent)}%</span>
+                  </div>
                 </div>
               </div>
             </div>
           </div>
 
-          {/* Progress text */}
           <div className="space-y-3">
-            <h2 className="text-3xl font-black uppercase tracking-tight">{funMessage}</h2>
+            <h2 className="text-3xl font-black uppercase tracking-tight">{currentStep}</h2>
+            {currentChain && <p className="text-lg font-bold text-primary animate-pulse">{currentChain}</p>}
 
-            {/* Progress bar */}
             <div className="w-full max-w-xs mx-auto">
               <div className="h-2 border-2 border-foreground rounded-full overflow-hidden bg-background">
                 <div
-                  className="h-full bg-foreground transition-all duration-1000 ease-out"
-                  style={{ width: `${progress}%` }}
+                  className="h-full bg-foreground transition-all duration-500 ease-out"
+                  style={{ width: `${progressPercent}%` }}
                 />
               </div>
             </div>
 
-            {/* Time estimation */}
-            {estimatedTimeLeft > 0 ? (
-              <p className="text-sm font-mono text-muted-foreground">Estimated time: ~{estimatedTimeLeft}s</p>
-            ) : (
-              <p className="text-sm font-mono text-muted-foreground animate-pulse">Finalizing...</p>
-            )}
+            <p className="text-sm font-mono text-muted-foreground">
+              Fetching from 6 chains: Ethereum, Base, Polygon, Arbitrum, Katana, HyperEVM
+            </p>
+            <p className="text-xs font-mono text-muted-foreground/70">Rate limited to 3 calls/second</p>
 
             <p className="text-xs font-mono text-muted-foreground/70 mt-4 px-4 leading-relaxed">
               Data may be inaccurate due to reliance on multiple APIs, but the card looks based AF.

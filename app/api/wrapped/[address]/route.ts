@@ -1,18 +1,18 @@
 import { type NextRequest, NextResponse } from "next/server"
-import { MoralisService } from "@/lib/api/moralis-service"
+import { MultiChainService } from "@/lib/api/multi-chain-service"
 import type { IBlockchainDataService } from "@/lib/api/data-service.interface"
 
 const CACHE_VALIDITY_HOURS = 24
 
-async function getDataService(): Promise<IBlockchainDataService> {
-  console.log("[v0] [API] Initializing Moralis data service")
+async function getDataService(onProgress?: (progress: any) => void): Promise<IBlockchainDataService> {
+  console.log("[v0] [API] Initializing MultiChain data service for all supported networks")
 
   try {
-    const service = new MoralisService()
-    console.log("[v0] [API] Moralis service initialized successfully")
+    const service = new MultiChainService(["ethereum", "base", "polygon", "arbitrum", "katana", "hyperevm"], onProgress)
+    console.log("[v0] [API] MultiChain service initialized successfully")
     return service
   } catch (error) {
-    console.error("[v0] [API] FAILED to initialize Moralis service:", error)
+    console.error("[v0] [API] FAILED to initialize MultiChain service:", error)
     if (error instanceof Error) {
       console.error("[v0] [API] Error message:", error.message)
       console.error("[v0] [API] Error stack:", error.stack)
@@ -44,11 +44,11 @@ async function getSupabaseClient() {
   }
 }
 
-export async function GET(request: NextRequest, { params }: { params: Promise<{ address: string }> }) {
+export async function GET(request: NextRequest, { params }: { params: { address: string } }) {
   try {
     console.log("[v0] [API] ========== API REQUEST START ==========")
 
-    const { address } = await params
+    const { address } = params
     const { searchParams } = new URL(request.url)
     const forceRefresh = searchParams.get("refresh") === "true"
 
@@ -113,10 +113,15 @@ export async function GET(request: NextRequest, { params }: { params: Promise<{ 
     console.log("[v0] [API] CDP_CLIENT_API_KEY present:", !!process.env.CDP_CLIENT_API_KEY)
 
     const timeRange = {
-      startDate: new Date("2025-01-01"),
-      endDate: new Date("2025-12-31"),
+      startDate: new Date("2025-01-01T00:00:00Z"),
+      endDate: new Date("2025-12-16T23:59:59Z"),
       label: "2025",
     }
+
+    console.log("[v0] [API] Time range configured:", {
+      start: timeRange.startDate.toISOString(),
+      end: timeRange.endDate.toISOString(),
+    })
 
     let dataService: IBlockchainDataService
     try {
@@ -141,39 +146,60 @@ export async function GET(request: NextRequest, { params }: { params: Promise<{ 
       return Promise.race([promise, timeoutPromise])
     }
 
-    console.log("[v0] [API] Starting parallel data fetching...")
+    console.log("[v0] [API] Starting sequential multi-chain data fetching with rate limiting...")
     const startTime = Date.now()
 
-    const fetchPromises = [
-      withTimeout(dataService.getTransactions(address, timeRange), 30000, "Transactions").catch((err) => {
-        console.error("[v0] [API] Transactions fetch failed:", err.message)
-        return []
-      }),
-      withTimeout(dataService.getTokenBalances(address), 15000, "Token Balances").catch((err) => {
-        console.error("[v0] [API] Token balances fetch failed:", err.message)
-        return []
-      }),
-      withTimeout(dataService.getNFTBalances(address), 15000, "NFT Balances").catch((err) => {
-        console.error("[v0] [API] NFT balances fetch failed:", err.message)
-        return []
-      }),
-      withTimeout(dataService.getTokenTransfers(address, timeRange), 20000, "Token Transfers").catch((err) => {
-        console.error("[v0] [API] Token transfers fetch failed:", err.message)
-        return []
-      }),
-      withTimeout(dataService.getNFTTransfers(address, timeRange), 20000, "NFT Transfers").catch((err) => {
-        console.error("[v0] [API] NFT transfers fetch failed:", err.message)
-        return []
-      }),
-    ]
+    let currentStep = 0
+    const totalSteps = 4 // Reduced steps as NFT data is excluded
+    const progressUpdates: string[] = []
 
-    const [transactions, tokenBalances, nftBalances, tokenTransfers, nftTransfers] = await Promise.all(fetchPromises)
+    const updateProgress = (message: string) => {
+      currentStep++
+      progressUpdates.push(`[${currentStep}/${totalSteps}] ${message}`)
+      console.log(`[v0] [API] Progress: ${message}`)
+    }
+
+    updateProgress("Fetching transactions from all chains...")
+    const transactions = await withTimeout(
+      dataService.getTransactions(address, timeRange),
+      90000, // Increased timeout for 6 chains
+      "Multi-Chain Transactions",
+    ).catch((err) => {
+      console.error("[v0] [API] Transactions fetch failed:", err.message)
+      return []
+    })
+
+    updateProgress("Fetching token balances from all chains...")
+    const tokenBalances = await withTimeout(
+      dataService.getTokenBalances(address),
+      60000, // Increased timeout for 6 chains
+      "Multi-Chain Token Balances",
+    ).catch((err) => {
+      console.error("[v0] [API] Token balances fetch failed:", err.message)
+      return []
+    })
+
+    updateProgress("Skipping NFT data (excluded)...")
+    const nftBalances: any[] = []
+
+    updateProgress("Fetching token transfers from all chains...")
+    const tokenTransfers = await withTimeout(
+      dataService.getTokenTransfers(address, timeRange),
+      90000, // Increased timeout for 6 chains
+      "Multi-Chain Token Transfers",
+    ).catch((err) => {
+      console.error("[v0] [API] Token transfers fetch failed:", err.message)
+      return []
+    })
+
+    const nftTransfers: any[] = []
 
     const fetchTime = Date.now() - startTime
-    console.log("[v0] [API] Data fetching completed in", fetchTime, "ms")
+    console.log("[v0] [API] Multi-chain data fetching completed in", fetchTime, "ms")
+    console.log("[v0] [API] Progress log:", progressUpdates.join(" → "))
 
     console.log(
-      "[v0] [API] Data fetched - Transactions:",
+      "[v0] [API] Aggregated data - Transactions:",
       transactions.length,
       "Tokens:",
       tokenBalances.length,
@@ -185,6 +211,15 @@ export async function GET(request: NextRequest, { params }: { params: Promise<{ 
       nftTransfers.length,
     )
 
+    if (transactions.length > 0) {
+      const chainDistribution: Record<string, number> = {}
+      transactions.forEach((tx) => {
+        const chain = tx.chainName || "Unknown"
+        chainDistribution[chain] = (chainDistribution[chain] || 0) + 1
+      })
+      console.log("[v0] [API] Transaction distribution by chain:", chainDistribution)
+    }
+
     const rawData = {
       address,
       transactions,
@@ -194,8 +229,7 @@ export async function GET(request: NextRequest, { params }: { params: Promise<{ 
       nftTransfers,
     }
 
-    // Process raw data through analytics engine
-    console.log("[v0] [API] Processing analytics...")
+    console.log("[v0] [API] Processing multi-chain analytics...")
     const analyticsEngine = new (await import("@/lib/analytics/wrapped-analytics")).WrappedAnalytics()
     const analyticsData = await analyticsEngine.computeWrapped(
       address,
@@ -206,7 +240,7 @@ export async function GET(request: NextRequest, { params }: { params: Promise<{ 
       tokenBalances,
       timeRange,
     )
-    console.log("[v0] [API] Analytics computed successfully")
+    console.log("[v0] [API] Multi-chain analytics computed successfully")
 
     const supabase = await getSupabaseClient()
     if (supabase) {
@@ -286,10 +320,17 @@ export async function GET(request: NextRequest, { params }: { params: Promise<{ 
 
         const { error: statsError } = await supabase.from("user_stats").upsert(userStatsRecord, {
           onConflict: "address",
+          ignoreDuplicates: false,
         })
 
         if (statsError) {
-          console.warn("[v0] [API] Failed to save user stats:", statsError.message)
+          console.error("[v0] [API] Failed to save user stats:", statsError)
+          console.error("[v0] [API] Stats error details:", {
+            code: statsError.code,
+            message: statsError.message,
+            details: statsError.details,
+            hint: statsError.hint,
+          })
         } else {
           console.log("[v0] [API] ✅ Successfully saved detailed stats for", address)
           console.log("[v0] [API] Stats summary:", {
@@ -301,7 +342,7 @@ export async function GET(request: NextRequest, { params }: { params: Promise<{ 
           })
         }
       } catch (err) {
-        console.warn("[v0] [API] Data save failed:", err)
+        console.error("[v0] [API] Data save failed:", err)
       }
     }
 

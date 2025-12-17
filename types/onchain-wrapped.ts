@@ -179,6 +179,8 @@ export interface WalletTransaction {
   logEvents?: number
   decoded?: boolean
   valueUSD?: string
+  chainId?: number
+  chainName?: string
 }
 
 export interface TokenBalance {
@@ -189,6 +191,8 @@ export interface TokenBalance {
   balance: string
   valueUSD?: number
   logo?: string
+  chainId?: number
+  chainName?: string
 }
 
 export interface NFTBalance {
@@ -198,6 +202,8 @@ export interface NFTBalance {
   collectionName: string
   imageUrl?: string
   floorPrice?: string
+  chainId?: number
+  chainName?: string
 }
 
 export interface TokenTransfer {
@@ -213,6 +219,8 @@ export interface TokenTransfer {
   tokenName?: string
   decimals?: number
   valueUSD?: string
+  chainId?: number
+  chainName?: string
 }
 
 export interface NFTTransfer {
@@ -222,6 +230,8 @@ export interface NFTTransfer {
   tokenId: string
   timestamp: number
   transactionHash: string
+  chainId?: number
+  chainName?: string
 }
 
 export type WrappedData = OnchainWrappedData

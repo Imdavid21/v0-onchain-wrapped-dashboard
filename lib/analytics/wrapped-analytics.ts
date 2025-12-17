@@ -872,14 +872,7 @@ export class WrappedAnalytics {
   }
 
   calculateChainScore(data: Partial<OnchainWrappedData>): number {
-    // === NETWORK PERCENTILE BASELINES ===
-    // These represent the Base network's transaction distribution
-    const NETWORK_PERCENTILES = {
-      p10_tx_value: 0.001, // ETH - 10th percentile transaction value
-      p20_tx_value: 0.01, // ETH - 20th percentile transaction value
-      p75_tx_count: 50, // 75th percentile transaction count
-      p10_median_value: 0.005, // ETH - for wash spam detection
-    }
+    console.log("[v0] [Scoring] Starting weighted chain score calculation...")
 
     // === HARD PRE-FILTERS (Applied Before Scoring) ===
 
@@ -908,26 +901,16 @@ export class WrappedAnalytics {
       }
     }
 
-    // Check token concentration
-    if (data.tokens?.topTokensByTransactionCount && data.tokens.topTokensByTransactionCount.length > 0) {
-      const topTokenTx = data.tokens.topTokensByTransactionCount[0]?.transactionCount || 0
-      const tokenConcentration = topTokenTx / Math.max(1, totalTx)
-
-      if (tokenConcentration > 0.7) {
-        concentrationPenalty = Math.min(concentrationPenalty, 0.75)
-      }
-    }
-
     // 3. Wash Spam Filter - Aggressive filtering of low-value spam
     let washSpamPenalty = 1.0
     const transactions = data.transactions?.totalTransactions || 0
     const avgTxValue = totalVolume / Math.max(1, transactions) / 2500 // Convert USD to ETH estimate
 
-    if (avgTxValue < NETWORK_PERCENTILES.p10_median_value && transactions > NETWORK_PERCENTILES.p75_tx_count) {
+    if (avgTxValue < 0.005 && transactions > 50) {
       washSpamPenalty = 0.6 // Heavy penalty for dust spam
     }
 
-    console.log("[v0] Pre-filters applied:", {
+    console.log("[v0] [Scoring] Pre-filters applied:", {
       walletAgeDays,
       walletAgePenalty,
       concentrationPenalty,
@@ -935,139 +918,92 @@ export class WrappedAnalytics {
       avgTxValueETH: avgTxValue.toFixed(4),
     })
 
-    // === FINAL SCORE COMPONENTS (100 Total Points) ===
+    // === WEIGHTED SCORE COMPONENTS (100 Total Points) ===
+    // New weights: Transactions 40%, Volume 30%, Active Days 30%
 
-    const componentScores = {
-      consistency: 0, // 25 points - Consistency Over Time
-      intent: 0, // 20 points - Transaction Intent
-      gravity: 0, // 15 points - Economic Gravity
-      breadth: 0, // 15 points - Protocol Breadth
-      cost: 0, // 15 points - Network Cost Contribution
-      social: 0, // 10 points - Social Graph Reality
+    let transactionScore = 0 // 40 points max
+    let volumeScore = 0 // 30 points max
+    let activeDaysScore = 0 // 30 points max
+
+    // === 1. TRANSACTION SCORE (40 points) ===
+    // Logarithmic scaling to handle wide range of transaction counts
+    if (data.transactions) {
+      const txCount = data.transactions.totalTransactions || 0
+
+      // Log scale: 10 tx = ~10 pts, 100 tx = ~20 pts, 1000 tx = ~30 pts, 10000 tx = ~40 pts
+      // Formula: min(40, log10(txCount + 1) * 10)
+      transactionScore = Math.min(40, Math.log10(txCount + 1) * 10)
+
+      console.log("[v0] [Scoring] Transaction score:", {
+        txCount,
+        score: transactionScore.toFixed(2),
+      })
     }
 
-    // === 1. CONSISTENCY OVER TIME (25 points) ===
-    // Rewards return behavior over bursts
+    // === 2. VOLUME SCORE (30 points) ===
+    // Based on total value transferred in USD
+    if (data.transactions) {
+      const totalVolumeUSD = Number.parseFloat(data.transactions.totalValueTransferredUSD || "0")
+
+      // Log scale: $1k = ~9 pts, $10k = ~12 pts, $100k = ~15 pts, $1M = ~18 pts, $10M = ~21 pts, $100M+ = ~24 pts
+      // Formula: min(30, log10(volumeUSD + 1) * 4.3)
+      volumeScore = Math.min(30, Math.log10(totalVolumeUSD + 1) * 4.3)
+
+      // Quality bonus: If average transaction value is high, add up to 6 bonus points
+      const avgTxValueUSD = totalVolumeUSD / Math.max(1, transactions)
+      let qualityBonus = 0
+
+      if (avgTxValueUSD > 100) {
+        // $100+ avg = +2 pts, $1000+ avg = +4 pts, $10000+ avg = +6 pts
+        qualityBonus = Math.min(6, Math.log10(avgTxValueUSD / 100 + 1) * 3)
+      }
+
+      volumeScore = Math.min(30, volumeScore + qualityBonus)
+
+      console.log("[v0] [Scoring] Volume score:", {
+        totalVolumeUSD: totalVolumeUSD.toFixed(2),
+        avgTxValueUSD: avgTxValueUSD.toFixed(2),
+        qualityBonus: qualityBonus.toFixed(2),
+        score: volumeScore.toFixed(2),
+      })
+    }
+
+    // === 3. ACTIVE DAYS SCORE (30 points) ===
+    // Rewards consistent activity over time
     if (data.summary) {
       const activeDays = data.summary.totalDaysActive || 0
       const longestStreak = data.summary.longestStreakDays || 0
 
-      // Active days contributes max 18 points (log scale for diminishing returns)
-      // Formula: min(18, log10(days + 1) * 7.2)
-      const activeDaysScore = Math.min(18, Math.log10(activeDays + 1) * 7.2)
+      // Active days contribute 24 points max (logarithmic)
+      // Formula: min(24, log10(days + 1) * 9.6)
+      // 10 days = ~9.6 pts, 30 days = ~14.5 pts, 100 days = ~19.2 pts, 365 days = ~24 pts
+      const daysScore = Math.min(24, Math.log10(activeDays + 1) * 9.6)
 
-      // Longest streak contributes max 7 points (log scale)
-      // Formula: min(7, log10(streak + 1) * 3.5)
-      const streakScore = Math.min(7, Math.log10(longestStreak + 1) * 3.5)
+      // Longest streak contributes 6 points max (logarithmic)
+      // Formula: min(6, log10(streak + 1) * 3)
+      // 7 days = ~2.5 pts, 30 days = ~4.5 pts, 100+ days = ~6 pts
+      const streakScore = Math.min(6, Math.log10(longestStreak + 1) * 3)
 
-      componentScores.consistency = activeDaysScore + streakScore
-    }
+      activeDaysScore = daysScore + streakScore
 
-    // === 2. TRANSACTION INTENT (20 points) ===
-    // Blocks dust and low-value spam
-    if (data.transactions) {
-      const txCount = data.transactions.totalTransactions
-      const medianTxValue = avgTxValue // Using avg as proxy for median
-
-      // Log-scaled transaction count to percentile
-      // Assumes 1000 txs is ~90th percentile
-      const txCountPercentile = Math.min(1, Math.log10(txCount + 1) / Math.log10(1000))
-
-      // Median tx value percentile (relative to p20 baseline)
-      const medianValuePercentile = Math.min(1, medianTxValue / NETWORK_PERCENTILES.p20_tx_value)
-
-      // Weighted combination: 60% count, 40% value
-      let intentScore = 0.6 * txCountPercentile * 20 + 0.4 * medianValuePercentile * 20
-
-      // Hard rule: Cap at 8 points if median value < network p20
-      if (medianTxValue < NETWORK_PERCENTILES.p20_tx_value) {
-        intentScore = Math.min(8, intentScore)
-      }
-
-      componentScores.intent = intentScore
-    }
-
-    // === 3. ECONOMIC GRAVITY (15 points) ===
-    // One large transfer should not dominate score
-    if (data.transactions) {
-      const totalVolumeUSD = Number.parseFloat(data.transactions.totalValueTransferredUSD || "0")
-      const biggestTxUSD = Number.parseFloat(data.transactions.largestTransaction?.valueUSD || "0")
-
-      // Total volume contributes max 9 points (log scale percentile)
-      // Assumes $1M is ~90th percentile
-      const volumeScore = Math.min(9, (Math.log10(totalVolumeUSD + 1) / Math.log10(1000000)) * 9)
-
-      // Biggest transaction contributes max 6 points (log scale percentile)
-      // Assumes $100k is ~90th percentile
-      const bigTxScore = Math.min(6, (Math.log10(biggestTxUSD + 1) / Math.log10(100000)) * 6)
-
-      componentScores.gravity = volumeScore + bigTxScore
-    }
-
-    // === 4. PROTOCOL BREADTH (15 points) ===
-    // Real users explore multiple primitives
-    if (data.defi) {
-      const protocols = data.defi.topProtocols || []
-      const uniqueProtocols = protocols.length
-
-      // Identify unique categories
-      const categories = new Set<string>()
-      protocols.forEach((p) => {
-        if (p.category) {
-          categories.add(p.category.toLowerCase())
-        }
+      console.log("[v0] [Scoring] Active days score:", {
+        activeDays,
+        longestStreak,
+        daysScore: daysScore.toFixed(2),
+        streakScore: streakScore.toFixed(2),
+        totalScore: activeDaysScore.toFixed(2),
       })
-
-      // Each category counted once, max 3 points per category, total capped at 15
-      componentScores.breadth = Math.min(15, categories.size * 3)
     }
 
-    // === 5. NETWORK COST CONTRIBUTION (15 points) ===
-    // Spam is gas inefficient - reward efficient heavy users
-    if (data.summary && data.transactions) {
-      const gasSpentUSD = Number.parseFloat(data.summary.totalGasSpentUSD || "0")
-      const totalVolumeUSD = Number.parseFloat(data.transactions.totalValueTransferredUSD || "0")
+    // === CALCULATE RAW SCORE ===
+    const rawScore = transactionScore + volumeScore + activeDaysScore
 
-      // Gas spent percentile: up to 9 points (log scale)
-      // Assumes $1000 in gas is ~90th percentile
-      const gasPercentile = Math.min(1, Math.log10(gasSpentUSD + 1) / Math.log10(1000))
-      const gasScore = gasPercentile * 9
-
-      // Gas efficiency ratio: volume per unit gas, up to 6 points
-      // High volume with low gas = efficient
-      const gasEfficiency = totalVolumeUSD / Math.max(0.01, gasSpentUSD)
-      const efficiencyScore = Math.min(6, Math.log10(gasEfficiency + 1) * 2.5)
-
-      componentScores.cost = gasScore + efficiencyScore
-    }
-
-    // === 6. SOCIAL GRAPH REALITY (10 points) ===
-    // Humans build recurring relationships
-    if (data.social) {
-      const uniqueWallets = data.social.uniqueWalletsInteractedWith || 0
-      const topRecipients = data.social.topRecipients || []
-
-      // Base score from unique wallets (log scale)
-      // Assumes 100 unique wallets is ~90th percentile
-      let socialScore = Math.min(10, (Math.log10(uniqueWallets + 1) / Math.log10(100)) * 10)
-
-      // Penalty for repeat counterparty concentration (>60% with same addresses)
-      if (topRecipients.length > 0 && uniqueWallets > 0) {
-        const topInteractionCount = topRecipients[0]?.interactionCount || 0
-        const repeatRatio = topInteractionCount / uniqueWallets
-
-        if (repeatRatio > 0.6) {
-          // Apply penalty curve: reduces score as concentration increases
-          const penaltyFactor = 1 - Math.min(0.5, (repeatRatio - 0.6) * 1.25)
-          socialScore *= penaltyFactor
-        }
-      }
-
-      componentScores.social = Math.max(0, socialScore)
-    }
-
-    // Sum all component scores
-    const rawScore = Object.values(componentScores).reduce((a, b) => a + b, 0)
+    console.log("[v0] [Scoring] Raw component scores:", {
+      transactions: `${transactionScore.toFixed(2)}/40 (${((transactionScore / 40) * 100).toFixed(1)}%)`,
+      volume: `${volumeScore.toFixed(2)}/30 (${((volumeScore / 30) * 100).toFixed(1)}%)`,
+      activeDays: `${activeDaysScore.toFixed(2)}/30 (${((activeDaysScore / 30) * 100).toFixed(1)}%)`,
+      rawTotal: `${rawScore.toFixed(2)}/100`,
+    })
 
     // === SCORE STABILIZERS ===
 
@@ -1091,16 +1027,16 @@ export class WrappedAnalytics {
     // Clamp to 0-100 and round
     finalScore = Math.min(100, Math.max(0, Math.round(finalScore)))
 
-    console.log("[v0] Score calculation complete:", {
-      components: componentScores,
-      rawScore: Math.round(rawScore),
+    console.log("[v0] [Scoring] Final score calculation:", {
+      rawScore: rawScore.toFixed(2),
       penalties: {
-        walletAge: walletAgePenalty,
-        concentration: concentrationPenalty,
-        washSpam: washSpamPenalty,
-        inactivity: inactivityDecay,
+        walletAge: `${(walletAgePenalty * 100).toFixed(0)}%`,
+        concentration: `${(concentrationPenalty * 100).toFixed(0)}%`,
+        washSpam: `${(washSpamPenalty * 100).toFixed(0)}%`,
+        inactivity: `${(inactivityDecay * 100).toFixed(0)}%`,
       },
       finalScore,
+      breakdown: `${transactionScore.toFixed(0)}tx + ${volumeScore.toFixed(0)}vol + ${activeDaysScore.toFixed(0)}days = ${rawScore.toFixed(0)} * penalties = ${finalScore}`,
     })
 
     return finalScore
