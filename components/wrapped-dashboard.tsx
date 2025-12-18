@@ -180,54 +180,8 @@ export function WrappedDashboard({ manualAddress, forceRefresh = false }: Wrappe
     )
   }
 
-  // This prevents showing error state when data actually exists
-  if (!isLoading && !wrappedData && error) {
-    const errorMessage = error?.message || "Failed to fetch data"
-    const isNetworkError = errorMessage.includes("fetch") || errorMessage.includes("network")
-    const isServerError = errorMessage.includes("500") || errorMessage.includes("initialization")
-
-    return (
-      <div className="min-h-screen py-12">
-        <div className="max-w-7xl mx-auto px-6 space-y-12">
-          <div className="max-w-md mx-auto">
-            <PokemonCard key={address} data={null} address={address} />
-          </div>
-
-          {/* Error message */}
-          <div className="flex items-center justify-center p-4">
-            <div className="blueprint-card p-10 text-center space-y-6 max-w-md animate-blueprint-fade">
-              <div className="w-20 h-20 mx-auto border-4 border-foreground flex items-center justify-center bg-crosshatch opacity-20">
-                <span className="text-4xl font-bold">!</span>
-              </div>
-              <div className="space-y-3">
-                <p className="text-2xl font-bold uppercase tracking-wide">DATA UNAVAILABLE</p>
-                <p className="text-sm font-mono uppercase tracking-wider opacity-70">{errorMessage}</p>
-                {isServerError && (
-                  <p className="text-xs font-mono text-muted-foreground mt-2">
-                    Server configuration issue. Check environment variables.
-                  </p>
-                )}
-                {isNetworkError && (
-                  <p className="text-xs font-mono text-muted-foreground mt-2">Network error. Check your connection.</p>
-                )}
-              </div>
-              <Button
-                onClick={() => refetch()}
-                className="mt-6 border-2 border-foreground bg-foreground text-background hover:bg-background hover:text-foreground uppercase font-bold tracking-wider"
-              >
-                RETRY CONNECTION
-              </Button>
-            </div>
-          </div>
-
-          <FooterCard address={address} data={null} />
-        </div>
-      </div>
-    )
-  }
-
   if (!wrappedData) {
-    console.error("[v0] [Dashboard] ERROR: No data, not loading, no error - invalid state!")
+    console.log("[v0] [Dashboard] No data to display - showing input prompt")
     return (
       <div className="min-h-screen py-12">
         <div className="max-w-7xl mx-auto px-6 space-y-12">
@@ -237,11 +191,26 @@ export function WrappedDashboard({ manualAddress, forceRefresh = false }: Wrappe
           <div className="flex items-center justify-center p-4">
             <div className="blueprint-card p-10 text-center space-y-6 max-w-md animate-blueprint-fade">
               <div className="w-20 h-20 mx-auto border-4 border-foreground flex items-center justify-center bg-crosshatch opacity-20">
-                <span className="text-4xl font-bold">!</span>
+                <span className="text-4xl font-bold">?</span>
               </div>
               <div className="space-y-3">
-                <p className="text-2xl font-bold uppercase tracking-wide">PLEASE ENTER ADDRESS</p>
-                <p className="text-sm font-mono uppercase tracking-wider opacity-70">Enter a wallet address to begin</p>
+                <p className="text-2xl font-bold uppercase tracking-wide">ENTER ADDRESS</p>
+                <p className="text-sm font-mono uppercase tracking-wider opacity-70">
+                  Provide a wallet address to generate your 2025 onchain wrapped
+                </p>
+                {error && (
+                  <div className="mt-4 p-3 bg-destructive/10 border-2 border-destructive rounded-lg">
+                    <p className="text-xs font-mono text-destructive">{error.message || "Failed to fetch data"}</p>
+                    <Button
+                      onClick={() => refetch()}
+                      variant="outline"
+                      className="mt-3 w-full border-destructive text-destructive hover:bg-destructive hover:text-background"
+                      size="sm"
+                    >
+                      RETRY
+                    </Button>
+                  </div>
+                )}
               </div>
             </div>
           </div>

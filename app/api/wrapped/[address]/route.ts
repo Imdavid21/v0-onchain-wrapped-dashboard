@@ -1,8 +1,27 @@
 import { type NextRequest, NextResponse } from "next/server"
 import { MultiChainService } from "@/lib/api/multi-chain-service"
 import type { IBlockchainDataService } from "@/lib/api/data-service.interface"
+import { EnvironmentValidator } from "@/lib/api/env-validator"
 
 const CACHE_VALIDITY_HOURS = 1 // Reduced cache validity from 24 hours to 1 hour for testing
+
+async function validateDeploymentEnvironment() {
+  const validation = EnvironmentValidator.validateAll()
+
+  if (!validation.isValid) {
+    console.error("[v0] [API] Deployment environment validation failed!")
+    console.error("[v0] [API] Missing variables:", validation.missing)
+    console.error("[v0] [API] Instructions:")
+    console.error("[v0] [API] 1. Add ETHERSCAN_API_KEY (required)")
+    console.error("[v0] [API] 2. OR add ALCHEMY_API_KEY")
+    console.error("[v0] [API] 3. OR add MORALIS_API_KEY")
+    console.error("[v0] [API] To your deployment platform environment variables")
+
+    throw new Error(`Deployment not configured. Missing: ${validation.missing.join(", ")}`)
+  }
+
+  return validation
+}
 
 async function getDataService(onProgress?: (progress: any) => void): Promise<IBlockchainDataService> {
   console.log("[v0] [API] Initializing MultiChain data service for all supported networks")
@@ -47,7 +66,10 @@ async function getSupabaseClient() {
 export async function GET(request: NextRequest, { params }: { params: { address: string } }) {
   try {
     console.log("[v0] [API] ========== API REQUEST START ==========")
-    console.log("[v0] [API] Environment check:")
+
+    const envValidation = await validateDeploymentEnvironment()
+    console.log("[v0] [API] Environment validation passed")
+    console.log("[v0] [API] Using data source:", envValidation.hasEtherscan ? "Etherscan" : "Alternative")
     console.log("[v0] [API] - ETHERSCAN_API_KEY present:", !!process.env.ETHERSCAN_API_KEY)
     console.log("[v0] [API] - SUPABASE_URL present:", !!process.env.NEXT_PUBLIC_SUPABASE_URL)
     console.log("[v0] [API] - SUPABASE_ANON_KEY present:", !!process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY)

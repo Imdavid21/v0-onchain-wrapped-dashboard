@@ -14,7 +14,11 @@ interface PokemonCardProps {
 export function PokemonCard({ data, address, isLoading }: PokemonCardProps) {
   const [isFlipped, setIsFlipped] = useState(false)
   const [animatedScore, setAnimatedScore] = useState(0)
-  const chainScore = data?.summary?.chainScore || 0
+  const chainScore = useMemo(() => {
+    const score = data?.summary?.chainScore
+    console.log("[v0] [PokemonCard] Score value:", { raw: score, type: typeof score })
+    return typeof score === "number" && score >= 0 ? score : 0
+  }, [data?.summary?.chainScore])
 
   const dominantChain = useMemo(() => {
     const chains = {
@@ -329,6 +333,14 @@ export function PokemonCard({ data, address, isLoading }: PokemonCardProps) {
       address: address,
     })
   }, [data, dominantChain, address])
+
+  useEffect(() => {
+    console.log("[v0] [PokemonCard] Skill level calculated:", {
+      score: chainScore,
+      level: skillLevel,
+      animatedScore,
+    })
+  }, [chainScore, skillLevel, animatedScore])
 
   return (
     <div
