@@ -62,7 +62,7 @@ async function getSupabaseClient() {
   }
 }
 
-export async function GET(request: NextRequest, { params }: { params: { address: string } }) {
+export async function GET(request: NextRequest, { params }: { params: Promise<{ address: string }> }) {
   try {
     console.log("[v0] [API] ========== API REQUEST START ==========")
     console.log("[v0] [API] Environment check:")
@@ -74,7 +74,7 @@ export async function GET(request: NextRequest, { params }: { params: { address:
     console.log("[v0] [API] - SUPABASE_ANON_KEY present:", !!process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY)
     console.log("[v0] [API] - CDP_CLIENT_API_KEY present:", !!process.env.CDP_CLIENT_API_KEY)
 
-    const { address } = params
+    const { address } = await params
     const { searchParams } = new URL(request.url)
     const forceRefresh = searchParams.get("refresh") === "true"
 
