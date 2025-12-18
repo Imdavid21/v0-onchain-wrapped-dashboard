@@ -4,7 +4,7 @@ import type { WrappedData } from "@/types/onchain-wrapped"
 import { ArrowUpRight, Repeat, Users, FileCode, ImageIcon } from "lucide-react"
 
 interface ActivityCardProps {
-  data: WrappedData
+  data: WrappedData | null // Allow null data to prevent type errors
   isLoading?: boolean
 }
 
@@ -56,6 +56,23 @@ export function ActivityCard({ data, isLoading }: ActivityCardProps) {
               <div className="h-10 w-12 bg-foreground/10 rounded animate-pulse" />
             </div>
           </div>
+        </div>
+      </div>
+    )
+  }
+
+  if (!data) {
+    return (
+      <div className="blueprint-card p-6 animate-blueprint-fade relative" style={{ animationDelay: "300ms" }}>
+        <div className="flex items-center gap-3 mb-6">
+          <div className="h-px flex-1 bg-foreground/30" />
+          <h2 className="text-xl font-bold uppercase tracking-wider">ACTIVITY BREAKDOWN</h2>
+          <div className="h-px flex-1 bg-foreground/30" />
+        </div>
+
+        <div className="space-y-6">
+          {/* Placeholder for no data */}
+          <p className="text-center text-sm opacity-60">No data available</p>
         </div>
       </div>
     )

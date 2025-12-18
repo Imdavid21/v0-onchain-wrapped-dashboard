@@ -3,30 +3,17 @@
 import { useEffect, useState } from "react"
 import type { WrappedData } from "@/types/onchain-wrapped"
 import { Trophy, TrendingUp, Activity, Flame, Calendar, ArrowDownRight, Zap, Users, DollarSign } from "lucide-react"
-import { useName } from "@coinbase/onchainkit/identity"
-import { base } from "viem/chains"
 import { formatTransactionCount } from "@/lib/utils/format"
 
 interface ChainScoreCardProps {
-  data: WrappedData
+  data: WrappedData | null // Allow null data to prevent type errors
   address?: string
   isLoading?: boolean
 }
 
 export function ChainScoreCard({ data, address, isLoading }: ChainScoreCardProps) {
   const [animatedScore, setAnimatedScore] = useState(0)
-  const chainScore = data.summary?.chainScore || 0
-
-  const { data: baseName, isLoading: isLoadingBaseName } = useName({
-    address: address as `0x${string}`,
-    chain: base,
-  })
-
-  console.log("[v0] Base Name display:", {
-    address,
-    baseName,
-    isLoading: isLoadingBaseName,
-  })
+  const chainScore = data?.summary?.chainScore || 0
 
   const formatAddress = (addr: string) => `${addr.slice(0, 6)}...${addr.slice(-4)}`
 
@@ -48,7 +35,7 @@ export function ChainScoreCard({ data, address, isLoading }: ChainScoreCardProps
   }
 
   useEffect(() => {
-    if (isLoading) return
+    if (isLoading || data === null) return
 
     const duration = 1500
     const steps = 60
@@ -65,7 +52,7 @@ export function ChainScoreCard({ data, address, isLoading }: ChainScoreCardProps
     }, duration / steps)
 
     return () => clearInterval(timer)
-  }, [chainScore, isLoading])
+  }, [chainScore, isLoading, data])
 
   const getScoreLabel = (score: number) => {
     if (score >= 80) return "LEGENDARY" // Top 1% - exceptional multi-chain power users
@@ -85,62 +72,62 @@ export function ChainScoreCard({ data, address, isLoading }: ChainScoreCardProps
   const quickStats = [
     {
       label: "TRANSACTIONS",
-      value: data.transactions?.totalTransactions || 0,
-      formatted: formatTransactionCount(data.transactions?.totalTransactions || 0),
+      value: data?.transactions?.totalTransactions || 0,
+      formatted: formatTransactionCount(data?.transactions?.totalTransactions || 0),
       icon: Activity,
     },
     {
       label: "TOP TOKEN TRADED",
-      value: data.tokens?.topTokensByTransactionCount?.[0]?.symbol || "N/A",
-      suffix: ` (${data.tokens?.topTokensByTransactionCount?.[0]?.transactionCount || 0}x)`,
+      value: data?.tokens?.topTokensByTransactionCount?.[0]?.symbol || "N/A",
+      suffix: ` (${data?.tokens?.topTokensByTransactionCount?.[0]?.transactionCount || 0}x)`,
       icon: TrendingUp,
     },
     {
       label: "TOTAL VOLUME",
-      value: Number.parseFloat(data.transactions?.totalValueTransferredUSD || "0"),
+      value: Number.parseFloat(data?.transactions?.totalValueTransferredUSD || "0"),
       prefix: "$",
       icon: ArrowDownRight,
     },
     {
       label: "GAS SPENT",
-      value: Number.parseFloat(data.summary?.totalGasSpentUSD || "0"),
+      value: Number.parseFloat(data?.summary?.totalGasSpentUSD || "0"),
       prefix: "$",
       icon: Flame,
     },
     {
       label: "ACTIVE DAYS",
-      value: `${data.summary?.totalDaysActive || 0}/365`,
+      value: `${data?.summary?.totalDaysActive || 0}/365`,
       icon: Calendar,
     },
     {
       label: "MOST ACTIVE DAY",
-      value: data.summary?.mostActiveDayOfWeek || "N/A",
-      description: `${data.transactions?.mostActiveDay?.transactionCount || 0} txs`,
+      value: data?.summary?.mostActiveDayOfWeek || "N/A",
+      description: `${data?.transactions?.mostActiveDay?.transactionCount || 0} txs`,
       icon: Zap,
     },
     {
       label: "TOP PROTOCOL",
-      value: data.defi?.topProtocols?.[0]?.protocolName || "N/A",
-      description: `${data.defi?.topProtocols?.[0]?.interactionCount || 0} uses`,
+      value: data?.defi?.topProtocols?.[0]?.protocolName || "N/A",
+      description: `${data?.defi?.topProtocols?.[0]?.interactionCount || 0} uses`,
       icon: TrendingUp,
     },
     {
       label: "BIGGEST TX",
-      value: data.transactions?.largestTransaction?.valueUSD
-        ? `$${formatCurrency(Number.parseFloat(data.transactions.largestTransaction.valueUSD))}`
+      value: data?.transactions?.largestTransaction?.valueUSD
+        ? `$${formatCurrency(Number.parseFloat(data?.transactions.largestTransaction.valueUSD))}`
         : "N/A",
-      description: data.transactions?.largestTransaction?.type || "transaction",
+      description: data?.transactions?.largestTransaction?.type || "transaction",
       icon: DollarSign,
     },
     {
       label: "WALLETS INTERACTED",
-      value: data.social?.uniqueWalletsInteractedWith || 0,
+      value: data?.social?.uniqueWalletsInteractedWith || 0,
       description: "unique addresses",
       icon: Users,
     },
   ]
 
-  if (isLoading) {
+  if (isLoading || data === null) {
     return (
       <div
         className="blueprint-card rounded-lg p-10 animate-blueprint-fade relative overflow-hidden"
@@ -286,13 +273,7 @@ export function ChainScoreCard({ data, address, isLoading }: ChainScoreCardProps
             {address && (
               <div className="inline-flex border-2 border-foreground px-4 py-2 bg-foreground/10 rounded-lg">
                 <span className="font-mono text-sm font-bold uppercase tracking-wider text-foreground">
-                  {isLoadingBaseName ? (
-                    <span className="opacity-50">Loading...</span>
-                  ) : baseName ? (
-                    <span className="lowercase">{baseName}</span>
-                  ) : (
-                    formatAddress(address)
-                  )}
+                  {formatAddress(address)}
                 </span>
               </div>
             )}

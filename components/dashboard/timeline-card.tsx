@@ -4,10 +4,14 @@ import type { WrappedData } from "@/types/onchain-wrapped"
 import { ArrowUpRight, Repeat, FileCode, ImageIcon } from "lucide-react"
 
 interface TimelineCardProps {
-  data: WrappedData
+  data: WrappedData | null
 }
 
 export function TimelineCard({ data }: TimelineCardProps) {
+  if (!data) {
+    return null
+  }
+
   const months = ["JAN", "FEB", "MAR", "APR", "MAY", "JUN", "JUL", "AUG", "SEP", "OCT", "NOV", "DEC"]
 
   const monthlyData = data.transactions?.transactionsByMonth || []
@@ -33,9 +37,6 @@ export function TimelineCard({ data }: TimelineCardProps) {
 
   const maxTx = Math.max(...monthlyActivity.map((m) => m.transactions), 1)
   const totalActivities = activities.reduce((sum, a) => sum + a.value, 0) || 1
-  // </CHANGE>
 
-  return (
-    null
-  )
+  return null
 }

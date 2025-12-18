@@ -1,14 +1,11 @@
 "use client"
 
-import { useAccount } from "wagmi"
 import { useWrappedData } from "@/lib/hooks/use-wrapped-data"
 import { SummaryCard } from "@/components/dashboard/summary-card"
 import { TimelineCard } from "@/components/dashboard/timeline-card"
 import { FooterCard } from "@/components/dashboard/footer-card"
 import { Button } from "@/components/ui/button"
 import { useEffect, useState } from "react"
-import { useName } from "@coinbase/onchainkit/identity"
-import { base } from "viem/chains"
 import { PokemonCard } from "@/components/dashboard/pokemon-card"
 
 interface WrappedDashboardProps {
@@ -17,8 +14,7 @@ interface WrappedDashboardProps {
 }
 
 export function WrappedDashboard({ manualAddress, forceRefresh = false }: WrappedDashboardProps) {
-  const { address: connectedAddress } = useAccount()
-  const address = manualAddress || connectedAddress
+  const address = manualAddress
 
   const [loadingStartTime, setLoadingStartTime] = useState<number | null>(null)
   const [progressPercent, setProgressPercent] = useState(0)
@@ -26,11 +22,6 @@ export function WrappedDashboard({ manualAddress, forceRefresh = false }: Wrappe
   const [currentChain, setCurrentChain] = useState<string>("")
 
   const { data: wrappedData, isLoading, error, refetch } = useWrappedData(address, forceRefresh)
-
-  const { data: basename } = useName({
-    address: address as `0x${string}`,
-    chain: base,
-  })
 
   useEffect(() => {
     if (isLoading && !loadingStartTime) {
@@ -160,8 +151,6 @@ export function WrappedDashboard({ manualAddress, forceRefresh = false }: Wrappe
                 />
               </div>
             </div>
-
-            
 
             <p className="text-xs font-mono text-muted-foreground/70 mt-4 px-4 leading-relaxed">
               Data may be inaccurate due to reliance on multiple APIs, but the card looks based AF.

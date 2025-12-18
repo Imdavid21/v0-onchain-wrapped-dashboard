@@ -63,6 +63,10 @@ function AnimatedCounter({
 }
 
 export function SummaryCard({ data }: SummaryCardProps) {
+  if (!data) {
+    return null
+  }
+
   const tokens = data?.tokens?.topTokensByVolume || []
   const topTokensHeld = tokens.slice(0, 3)
 
@@ -119,6 +123,27 @@ export function SummaryCard({ data }: SummaryCardProps) {
   ]
 
   return (
-    null
+    <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
+      {stats.map((stat, index) => (
+        <div key={index} className={`bg-white rounded-lg shadow-md p-4 flex items-center ${stat.pattern}`}>
+          <stat.icon className="w-6 h-6 mr-4 text-gray-500" />
+          <div>
+            <h3 className="text-lg font-medium text-gray-900">{stat.label}</h3>
+            {stat.formatted ? (
+              <AnimatedCounter value={stat.value} decimals={stat.decimals} prefix={stat.prefix} suffix={stat.suffix} />
+            ) : (
+              <span>
+                {stat.prefix}
+                {stat.value.toLocaleString(undefined, {
+                  minimumFractionDigits: stat.decimals,
+                  maximumFractionDigits: stat.decimals,
+                })}
+                {stat.suffix}
+              </span>
+            )}
+          </div>
+        </div>
+      ))}
+    </div>
   )
 }

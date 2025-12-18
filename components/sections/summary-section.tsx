@@ -15,11 +15,14 @@ interface SummarySectionProps {
 export function SummarySection({ data }: SummarySectionProps) {
   const [isSharing, setIsSharing] = useState(false)
 
+  const chainScore = data?.summary?.chainScore || 0
+  const mostActiveMonth = data?.summary?.mostActiveMonth || "N/A"
+
   const summary = {
-    engagementScore: data.summary.chainScore,
-    rank: data.summary.chainScore >= 75 ? "Power User" : data.summary.chainScore >= 50 ? "Active User" : "Explorer",
+    engagementScore: chainScore,
+    rank: chainScore >= 75 ? "Power User" : chainScore >= 50 ? "Active User" : "Explorer",
     totalValue: "$7,127",
-    yearHighlight: `Most active during ${data.summary.mostActiveMonth}`,
+    yearHighlight: `Most active during ${mostActiveMonth}`,
   }
 
   const handleShare = async (platform: "twitter" | "farcaster") => {

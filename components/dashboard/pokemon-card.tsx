@@ -4,48 +4,12 @@ import type React from "react"
 import { useEffect, useState, useMemo } from "react"
 import type { WrappedData } from "@/types/onchain-wrapped"
 import { Activity, TrendingUp, Flame, Calendar, Zap, Users, DollarSign, ArrowDownRight } from "lucide-react"
-import { useName } from "@coinbase/onchainkit/identity"
-import { base, mainnet } from "viem/chains"
-import { useEnsName } from "wagmi"
 
 interface PokemonCardProps {
-  data: WrappedData
+  data: WrappedData | null
   address?: string
   isLoading?: boolean
 }
-
-const CHAIN_STYLES = {
-  1: {
-    name: "Ethereum",
-    rank: "ETHical",
-    color: "#627EEA",
-    gradient: "linear-gradient(135deg, #627EEA 0%, #8B9FEF 100%)",
-  },
-  8453: {
-    name: "Base",
-    rank: "Based",
-    color: "#0052FF",
-    gradient: "linear-gradient(135deg, #0052FF 0%, #3B7FFF 100%)",
-  },
-  137: {
-    name: "Polygon",
-    rank: "Polyfilled",
-    color: "#8247E5",
-    gradient: "linear-gradient(135deg, #8247E5 0%, #A879FF 100%)",
-  },
-  42161: {
-    name: "Arbitrum",
-    rank: "Arbed",
-    color: "#12AAFF",
-    gradient: "linear-gradient(135deg, #12AAFF 0%, #28A0F0 100%)",
-  },
-  999: {
-    name: "HyperEVM",
-    rank: "Hypurr",
-    color: "#0D3D3D",
-    gradient: "linear-gradient(135deg, #0D5F5F 0%, #1A8A8A 100%)",
-  },
-} as const
 
 export function PokemonCard({ data, address, isLoading }: PokemonCardProps) {
   const [isFlipped, setIsFlipped] = useState(false)
@@ -59,6 +23,11 @@ export function PokemonCard({ data, address, isLoading }: PokemonCardProps) {
       137: { name: "Polygon", logo: "/images/polygon-logo-new.png", logoType: "image" as const },
       42161: { name: "Arbitrum", logo: "/images/arbitrum-logo.png", logoType: "image" as const },
       999: { name: "HyperEVM", logo: "/images/hyperevm-logo.png", logoType: "image" as const },
+    }
+
+    if (!data) {
+      console.log(`[v0] No data available, defaulting to Ethereum`)
+      return { chainId: 1 as keyof typeof CHAIN_STYLES, ...chains[1] }
     }
 
     const chainBreakdown = data?.summary?.chainBreakdown
@@ -98,22 +67,42 @@ export function PokemonCard({ data, address, isLoading }: PokemonCardProps) {
 
     console.log(`[v0] No chain breakdown data, defaulting to Ethereum`)
     return { chainId: 1 as keyof typeof CHAIN_STYLES, ...chains[1] }
-  }, [data?.summary?.chainBreakdown])
+  }, [data])
+
+  const CHAIN_STYLES = {
+    1: {
+      name: "Ethereum",
+      rank: "ETHical",
+      color: "#627EEA",
+      gradient: "linear-gradient(135deg, #627EEA 0%, #8B9FEF 100%)",
+    },
+    8453: {
+      name: "Base",
+      rank: "Based",
+      color: "#0052FF",
+      gradient: "linear-gradient(135deg, #0052FF 0%, #3B7FFF 100%)",
+    },
+    137: {
+      name: "Polygon",
+      rank: "Polyfilled",
+      color: "#8247E5",
+      gradient: "linear-gradient(135deg, #8247E5 0%, #A879FF 100%)",
+    },
+    42161: {
+      name: "Arbitrum",
+      rank: "Arbed",
+      color: "#12AAFF",
+      gradient: "linear-gradient(135deg, #12AAFF 0%, #28A0F0 100%)",
+    },
+    999: {
+      name: "HyperEVM",
+      rank: "Hypurr",
+      color: "#0D3D3D",
+      gradient: "linear-gradient(135deg, #0D5F5F 0%, #1A8A8A 100%)",
+    },
+  } as const
 
   const chainStyle = CHAIN_STYLES[dominantChain.chainId] || CHAIN_STYLES[1]
-
-  const { data: ensName, isLoading: isLoadingEnsName } = useEnsName({
-    address: address as `0x${string}`,
-    chainId: mainnet.id,
-  })
-
-  const { data: baseName, isLoading: isLoadingBaseName } = useName({
-    address: address as `0x${string}`,
-    chain: base,
-  })
-
-  const displayName = ensName || baseName
-  const isLoadingName = isLoadingEnsName || isLoadingBaseName
 
   const formatAddress = (addr: string) => `${addr.slice(0, 6)}...${addr.slice(-4)}`
 
@@ -234,15 +223,7 @@ export function PokemonCard({ data, address, isLoading }: PokemonCardProps) {
           2025 Wrapped
         </p>
         <h1 className="text-3xl font-black uppercase tracking-tight leading-tight">
-          {isLoadingName ? (
-            <span className="opacity-50">Loading...</span>
-          ) : displayName ? (
-            <span className="lowercase">{displayName}</span>
-          ) : address ? (
-            formatAddress(address)
-          ) : (
-            "Onchain User"
-          )}
+          {address ? formatAddress(address) : "Onchain User"}
         </h1>
       </div>
 

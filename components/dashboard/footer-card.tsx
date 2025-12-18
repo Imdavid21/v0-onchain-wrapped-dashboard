@@ -8,7 +8,7 @@ import { shareToTwitter, shareToFarcaster, shareToBaseApp, copyDeepLink, downloa
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from "@/components/ui/dropdown-menu"
 
 interface FooterCardProps {
-  data: WrappedData
+  data: WrappedData | null
   address?: string
 }
 
@@ -19,6 +19,7 @@ export function FooterCard({ data, address }: FooterCardProps) {
   const [downloadError, setDownloadError] = useState<string | null>(null)
 
   const handleShareToTwitter = async () => {
+    if (!data) return
     setIsSharing(true)
     try {
       await shareToTwitter(data, address)
@@ -30,6 +31,7 @@ export function FooterCard({ data, address }: FooterCardProps) {
   }
 
   const handleShareToFarcaster = async () => {
+    if (!data) return
     setIsSharing(true)
     try {
       await shareToFarcaster(data, address)
@@ -41,6 +43,7 @@ export function FooterCard({ data, address }: FooterCardProps) {
   }
 
   const handleShareToBaseApp = async () => {
+    if (!data) return
     setIsSharing(true)
     try {
       await shareToBaseApp(data, address)
@@ -103,7 +106,7 @@ export function FooterCard({ data, address }: FooterCardProps) {
           <DropdownMenu>
             <DropdownMenuTrigger asChild>
               <Button
-                disabled={isDownloading || !address}
+                disabled={isDownloading || !address || !data}
                 className="gap-2 border-2 border-foreground bg-foreground text-background hover:bg-background hover:text-foreground uppercase font-bold tracking-wider transition-all duration-300 px-6 py-6 disabled:opacity-50 disabled:cursor-not-allowed"
               >
                 <Download className="w-5 h-5" strokeWidth={2.5} />
@@ -123,7 +126,7 @@ export function FooterCard({ data, address }: FooterCardProps) {
           <DropdownMenu>
             <DropdownMenuTrigger asChild>
               <Button
-                disabled={isSharing}
+                disabled={isSharing || !data}
                 className="gap-2 border-2 border-foreground bg-foreground text-background hover:bg-background hover:text-foreground uppercase font-bold tracking-wider transition-all duration-300 px-6 py-6 disabled:opacity-50 disabled:cursor-not-allowed"
               >
                 <Share2 className="w-5 h-5" strokeWidth={2.5} />

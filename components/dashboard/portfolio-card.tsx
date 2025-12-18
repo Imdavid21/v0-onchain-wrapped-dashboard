@@ -4,11 +4,11 @@ import type { WrappedData } from "@/types/onchain-wrapped"
 import { Coins } from "lucide-react"
 
 interface PortfolioCardProps {
-  data: WrappedData
+  data: WrappedData | null // Allow null data to prevent type errors
 }
 
 export function PortfolioCard({ data }: PortfolioCardProps) {
-  const tokens = data.tokens?.topTokensByVolume || []
+  const tokens = data?.tokens?.topTokensByVolume || [] // Added optional chaining for data
   const topTokens = tokens.slice(0, 5)
 
   if (topTokens.length === 0) {
@@ -35,7 +35,7 @@ export function PortfolioCard({ data }: PortfolioCardProps) {
           <h2 className="text-xl font-bold uppercase tracking-wider">TOKEN PORTFOLIO</h2>
           <div className="h-px flex-1 bg-foreground" />
         </div>
-        <span className="text-annotation ml-4">{data.tokens?.uniqueTokensInteracted || tokens.length} ASSETS</span>
+        <span className="text-annotation ml-4">{data?.tokens?.uniqueTokensInteracted || tokens.length} ASSETS</span>
       </div>
 
       <div className="space-y-3">

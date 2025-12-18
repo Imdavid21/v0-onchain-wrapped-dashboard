@@ -10,8 +10,8 @@ interface TokensSectionProps {
 
 export function TokensSection({ data }: TokensSectionProps) {
   const tokenStats = {
-    uniqueTokens: data.tokens.uniqueTokensInteracted,
-    topToken: data.tokens.favoriteToken.symbol,
+    uniqueTokens: data?.tokens?.uniqueTokensInteracted || 0,
+    topToken: data?.tokens?.favoriteToken?.symbol || "N/A",
     totalValue: "$2,847",
     bestPerformer: "+420%",
   }

@@ -4,11 +4,11 @@ import type { WrappedData } from "@/types/onchain-wrapped"
 import { ImageIcon, Send, Plus, Flame } from "lucide-react"
 
 interface NFTCardProps {
-  data: WrappedData
+  data: WrappedData | null // Allow null data to prevent type errors
 }
 
 export function NFTCard({ data }: NFTCardProps) {
-  const nfts = data.nfts
+  const nfts = data?.nfts // Added optional chaining
 
   if (!nfts) {
     return (

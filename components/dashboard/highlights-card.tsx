@@ -4,26 +4,26 @@ import type { WrappedData } from "@/types/onchain-wrapped"
 import { Trophy, TrendingUp, Users, Shield } from "lucide-react"
 
 interface HighlightsCardProps {
-  data: WrappedData
+  data: WrappedData | null // Allow null data to prevent type errors
   isLoading?: boolean
 }
 
 export function HighlightsCard({ data, isLoading }: HighlightsCardProps) {
   const formatAddress = (addr: string) => `${addr.slice(0, 6)}...${addr.slice(-4)}`
 
-  const topRecipient = data.social?.topRecipients?.[0]
+  const topRecipient = data?.social?.topRecipients?.[0] // Added optional chaining for data
 
   const highlights = [
     {
       icon: Trophy,
       label: "FAVORITE TOKEN",
-      value: data.tokens?.favoriteToken?.symbol || "ETH",
+      value: data?.tokens?.favoriteToken?.symbol || "ETH",
       subtitle: "MOST USED ASSET",
     },
     {
       icon: TrendingUp,
       label: "PEAK DAY",
-      value: (data.summary?.mostActiveDayOfWeek || "SATURDAY").toUpperCase(),
+      value: (data?.summary?.mostActiveDayOfWeek || "SATURDAY").toUpperCase(),
       subtitle: "MOST ACTIVE DAY",
     },
     {
@@ -37,7 +37,7 @@ export function HighlightsCard({ data, isLoading }: HighlightsCardProps) {
     {
       icon: Shield,
       label: "RISK PROFILE",
-      value: (data.defi?.riskProfile
+      value: (data?.defi?.riskProfile
         ? data.defi.riskProfile.charAt(0).toUpperCase() + data.defi.riskProfile.slice(1)
         : "MODERATE"
       ).toUpperCase(),
@@ -56,7 +56,10 @@ export function HighlightsCard({ data, isLoading }: HighlightsCardProps) {
 
         <div className="grid grid-cols-2 gap-4">
           {[1, 2, 3, 4].map((index) => (
-            <div key={index} className="border-2 border-foreground/30 p-4 hover:bg-crosshatch-light/50 transition-all duration-300">
+            <div
+              key={index}
+              className="border-2 border-foreground/30 p-4 hover:bg-crosshatch-light/50 transition-all duration-300"
+            >
               <div className="flex items-center gap-3 mb-3">
                 <div className="w-6 h-6 bg-foreground/10 rounded animate-pulse" />
                 <span className="text-xs font-mono font-bold uppercase tracking-wider opacity-60">
