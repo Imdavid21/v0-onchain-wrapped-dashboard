@@ -169,8 +169,8 @@ export function WrappedDashboard({ manualAddress, forceRefresh = false }: Wrappe
     )
   }
 
-  if (error && !wrappedData) {
-    const errorMessage = error?.message || "FAILED TO FETCH WRAPPED DATA"
+  if (!wrappedData) {
+    const errorMessage = error?.message || "ADDRESS IS REQUIRED"
     const isNetworkError = errorMessage.includes("fetch") || errorMessage.includes("network")
     const isServerError = errorMessage.includes("500") || errorMessage.includes("initialization")
 
