@@ -79,8 +79,16 @@ export function WrappedDashboard({ manualAddress, forceRefresh = false }: Wrappe
       setProgressPercent(100)
       setCurrentStep("Complete!")
       setCurrentChain("")
+
+      console.log("[v0] [Dashboard] Data loaded successfully:", {
+        address: address,
+        score: wrappedData?.summary?.chainScore,
+        transactions: wrappedData?.transactions?.totalTransactions,
+        hasChainBreakdown: !!wrappedData?.summary?.chainBreakdown,
+        chainCount: wrappedData?.summary?.chainBreakdown ? Object.keys(wrappedData.summary.chainBreakdown).length : 0,
+      })
     }
-  }, [wrappedData, isLoading])
+  }, [wrappedData, isLoading, address])
 
   const showCards = true
 

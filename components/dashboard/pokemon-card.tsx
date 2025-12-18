@@ -72,31 +72,26 @@ export function PokemonCard({ data, address, isLoading }: PokemonCardProps) {
   const CHAIN_STYLES = {
     1: {
       name: "Ethereum",
-      rank: "ETHical",
       color: "#627EEA",
       gradient: "linear-gradient(135deg, #627EEA 0%, #8B9FEF 100%)",
     },
     8453: {
       name: "Base",
-      rank: "Based",
       color: "#0052FF",
       gradient: "linear-gradient(135deg, #0052FF 0%, #3B7FFF 100%)",
     },
     137: {
       name: "Polygon",
-      rank: "Polyfilled",
       color: "#8247E5",
       gradient: "linear-gradient(135deg, #8247E5 0%, #A879FF 100%)",
     },
     42161: {
       name: "Arbitrum",
-      rank: "Arbed",
       color: "#12AAFF",
       gradient: "linear-gradient(135deg, #12AAFF 0%, #28A0F0 100%)",
     },
     999: {
       name: "HyperEVM",
-      rank: "Hypurr",
       color: "#0D3D3D",
       gradient: "linear-gradient(135deg, #0D5F5F 0%, #1A8A8A 100%)",
     },
@@ -324,6 +319,16 @@ export function PokemonCard({ data, address, isLoading }: PokemonCardProps) {
       {children}
     </div>
   )
+
+  useEffect(() => {
+    console.log("[v0] [PokemonCard] Rendering with data:", {
+      hasData: !!data,
+      score: data?.summary?.chainScore,
+      transactions: data?.transactions?.totalTransactions,
+      dominantChain: dominantChain.name,
+      address: address,
+    })
+  }, [data, dominantChain, address])
 
   return (
     <div
