@@ -7,6 +7,24 @@ const CACHE_VALIDITY_HOURS = 24
 async function getDataService(onProgress?: (progress: any) => void): Promise<IBlockchainDataService> {
   console.log("[v0] [API] Initializing MultiChain data service for all supported networks")
 
+  const etherscanKey = process.env.ETHERSCAN_API_KEY
+
+  if (!etherscanKey || etherscanKey.trim() === "" || etherscanKey === "undefined") {
+    console.error("[v0] [API] CRITICAL: ETHERSCAN_API_KEY is not configured!")
+    console.error("[v0] [API] Current value:", etherscanKey ? `"${etherscanKey.substring(0, 5)}..."` : "undefined")
+    console.error(
+      "[v0] [API] All env vars:",
+      Object.keys(process.env)
+        .filter((k) => k.includes("API"))
+        .join(", "),
+    )
+    throw new Error(
+      "ETHERSCAN_API_KEY environment variable is required but not configured in your Vercel project. " +
+        "Please add it to your Vercel project environment variables at: " +
+        "https://vercel.com/[your-project]/settings/environment-variables",
+    )
+  }
+
   try {
     const service = new MultiChainService(["ethereum", "base", "polygon", "arbitrum", "hyperevm"], onProgress)
     console.log("[v0] [API] MultiChain service initialized successfully")
@@ -48,9 +66,13 @@ export async function GET(request: NextRequest, { params }: { params: { address:
   try {
     console.log("[v0] [API] ========== API REQUEST START ==========")
     console.log("[v0] [API] Environment check:")
+    console.log("[v0] [API] - NODE_ENV:", process.env.NODE_ENV)
+    console.log("[v0] [API] - VERCEL_ENV:", process.env.VERCEL_ENV)
     console.log("[v0] [API] - ETHERSCAN_API_KEY present:", !!process.env.ETHERSCAN_API_KEY)
+    console.log("[v0] [API] - ETHERSCAN_API_KEY length:", process.env.ETHERSCAN_API_KEY?.length || 0)
     console.log("[v0] [API] - SUPABASE_URL present:", !!process.env.NEXT_PUBLIC_SUPABASE_URL)
     console.log("[v0] [API] - SUPABASE_ANON_KEY present:", !!process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY)
+    console.log("[v0] [API] - CDP_CLIENT_API_KEY present:", !!process.env.CDP_CLIENT_API_KEY)
 
     const { address } = params
     const { searchParams } = new URL(request.url)
@@ -114,7 +136,6 @@ export async function GET(request: NextRequest, { params }: { params: { address:
     }
 
     console.log("[v0] [API] ========== INITIALIZING DATA SERVICE ==========")
-    console.log("[v0] [API] CDP_CLIENT_API_KEY present:", !!process.env.CDP_CLIENT_API_KEY)
 
     const timeRange = {
       startDate: new Date("2025-01-01T00:00:00Z"),
@@ -135,8 +156,10 @@ export async function GET(request: NextRequest, { params }: { params: { address:
       console.error("[v0] [API] Data service initialization failed:", error)
       return NextResponse.json(
         {
-          error: "Data service initialization failed",
+          error: "Configuration Error: Missing API Key",
           details: error instanceof Error ? error.message : "Unknown error",
+          instructions: "Please configure ETHERSCAN_API_KEY in your Vercel project environment variables",
+          vercelDocs: "https://vercel.com/docs/projects/environment-variables",
         },
         { status: 500 },
       )
@@ -363,12 +386,22 @@ export async function GET(request: NextRequest, { params }: { params: { address:
     console.error("[v0] [API] Environment at error time:")
     console.error("[v0] [API] - ETHERSCAN_API_KEY present:", !!process.env.ETHERSCAN_API_KEY)
     console.error("[v0] [API] - NODE_ENV:", process.env.NODE_ENV)
+    console.error("[v0] [API] - VERCEL_ENV:", process.env.VERCEL_ENV)
     console.error("[v0] [API] ========== API REQUEST END (ERROR) ==========")
+
+    const isConfigError = error instanceof Error && error.message.includes("ETHERSCAN_API_KEY")
+
     return NextResponse.json(
       {
-        error: "Failed to fetch wrapped data",
+        error: isConfigError ? "Configuration Error" : "Failed to fetch wrapped data",
         details: error instanceof Error ? error.message : "Unknown error",
-        hint: "Check server logs for ETHERSCAN_API_KEY configuration",
+        hint: isConfigError
+          ? "Add ETHERSCAN_API_KEY to your Vercel project environment variables"
+          : "Check server logs for detailed error information",
+        debugInfo: {
+          hasEtherscanKey: !!process.env.ETHERSCAN_API_KEY,
+          environment: process.env.VERCEL_ENV || process.env.NODE_ENV,
+        },
       },
       { status: 500 },
     )
