@@ -1,7 +1,7 @@
 # Onchain Wrapped - Technical Specification
 
 ## Overview
-A Spotify Wrapped-style dashboard that summarizes a user's blockchain activity on Base chain over a chosen time period.
+A Spotify Wrapped-style dashboard that summarizes a user's blockchain activity across multiple chains using Etherscan V2 API.
 
 ---
 
@@ -202,91 +202,48 @@ export interface NFTBalance {
 
 ## 2. Data Sources / API Hooks / SDK Calls
 
-### OnchainKit Integration
+### Etherscan V2 API Integration (Primary Data Source)
+All blockchain data fetching uses exclusively Etherscan V2 API across all supported chains (Ethereum, Base, Polygon, Arbitrum, HyperEVM).
+
 ```typescript
-import { OnchainKitProvider } from '@coinbase/onchainkit';
-import { ConnectWallet, Wallet } from '@coinbase/onchainkit/wallet';
-import { useAccount } from 'wagmi';
+// Multi-chain Etherscan V2 API service
+import { multiChainService } from '@/lib/api/multi-chain-service';
+
+const data = await multiChainService.fetchAllChains(address);
+// Returns aggregated data from all 5 chains
 ```
 
-### Data Provider APIs
-
-#### Coinbase Developer Platform (CDP) - Primary
-```typescript
-// Using CDP SDK
-import { CdpClient } from '@coinbase/cdp-sdk';
-
-const cdp = new CdpClient();
-
-// Methods:
-// - cdp.evm.listTokenBalances() - Token balances
-// - REST API for transaction history
-// - Token ownership API for NFTs
-```
-
-#### Option 2: GoldRush (Covalent)
-```typescript
-// Using GoldRush REST API
-const BASE_CHAIN_ID = 8453; // Base Mainnet
-const GOLDRUSH_API_KEY = process.env.GOLDRUSH_API_KEY;
-
-// Endpoints:
-// - GET /v1/{chain_id}/address/{address}/transactions_v3/
-// - GET /v1/{chain_id}/address/{address}/balances_v2/
-// - GET /v1/{chain_id}/address/{address}/portfolio_v2/
-// - GET /v1/{chain_id}/address/{address}/transfers_v2/
-// - GET /v1/chains/{chain_id}/token/{contract_address}/nft_metadata/{token_id}/
-```
+### No External SDKs
+- ✅ Etherscan V2 API only (no OnchainKit, Wagmi, or other SDKs)
+- ✅ Server-side data fetching via API routes
+- ✅ Rate limiting: 3 requests/second with proper delays
 
 ### Custom Hooks Architecture
 ```typescript
-// hooks/useOnchainWrapped.ts
-export function useOnchainWrapped(
+// hooks/use-wrapped-data.ts
+export function useWrappedData(
   address: string,
-  timeRange: TimeRange
+  forceRefresh?: boolean
 ): {
   data: OnchainWrappedData | null;
-  loading: boolean;
+  isLoading: boolean;
   error: Error | null;
 }
-
-// hooks/useTransactionHistory.ts
-export function useTransactionHistory(address: string, startDate: Date, endDate: Date)
-
-// hooks/useTokenAnalytics.ts
-export function useTokenAnalytics(address: string, transactions: WalletTransaction[])
-
-// hooks/useNFTAnalytics.ts
-export function useNFTAnalytics(address: string)
-
-// hooks/useDeFiAnalytics.ts
-export function useDeFiAnalytics(address: string, transactions: WalletTransaction[])
-
-// hooks/useGasAnalytics.ts
-export function useGasAnalytics(transactions: WalletTransaction[])
 ```
 
 ### Data Fetching Strategy
 ```typescript
-// lib/api/blockchain-data.ts
-export class BlockchainDataService {
-  async getTransactions(address: string, fromBlock: number, toBlock: number): Promise<WalletTransaction[]>
-  async getTokenBalances(address: string): Promise<TokenBalance[]>
-  async getNFTBalances(address: string): Promise<NFTBalance[]>
-  async getTokenTransfers(address: string, startDate: Date, endDate: Date): Promise<TokenTransfer[]>
-  async getNFTTransfers(address: string, startDate: Date, endDate: Date): Promise<NFTTransfer[]>
-  async getENSName(address: string): Promise<string | null>
-  async getBasename(address: string): Promise<string | null>
+// lib/api/multi-chain-service.ts
+export class MultiChainService {
+  async fetchAllChains(address: string): Promise<AggregatedData>
+  async fetchChain(chainId: number, address: string): Promise<ChainData>
 }
 
-// lib/analytics/compute-wrapped.ts
+// lib/analytics/wrapped-analytics.ts
 export class WrappedAnalytics {
-  computeSummary(data: RawBlockchainData): ActivitySummary
-  computeTransactionAnalytics(transactions: WalletTransaction[]): TransactionAnalytics
-  computeTokenAnalytics(transfers: TokenTransfer[]): TokenAnalytics
-  computeNFTAnalytics(nftTransfers: NFTTransfer[]): NFTAnalytics
-  computeDeFiAnalytics(transactions: WalletTransaction[]): DeFiAnalytics
-  computeMilestones(data: OnchainWrappedData): Milestone[]
+  computeChainBreakdown(transactions: Transaction[]): ChainBreakdown
+  computeScoring(data: AnalyticsData): Score
+  calculateDominantChain(chainBreakdown: ChainBreakdown): Chain
 }
 ```
 
@@ -296,7 +253,7 @@ export class WrappedAnalytics {
 
 ```
 app/
-├── page.tsx                          # Landing page with wallet connect
+├── page.tsx                          # Landing page with wallet address input
 ├── wrapped/
 │   └── [address]/
 │       └── page.tsx                  # Main wrapped dashboard
@@ -335,10 +292,10 @@ components/
 │
 lib/
 ├── api/
-│   ├── blockchain-data.ts           # API client
+│   ├── multi-chain-service.ts       # Multi-chain API client
 │   └── cache.ts                     # Response caching
 ├── analytics/
-│   ├── compute-wrapped.ts           # Analytics engine
+│   ├── wrapped-analytics.ts           # Analytics engine
 │   ├── milestones.ts                # Milestone detection
 │   └── scoring.ts                   # Engagement scoring
 └── utils/
@@ -350,18 +307,17 @@ lib/
 
 ```typescript
 // app/page.tsx - Landing Page
-- Hero with "Connect Wallet to See Your Wrapped"
-- ConnectWallet from OnchainKit
-- Example previews / demo wrapped
+- Hero with "Enter Your Ethereum Address to See Your Wrapped"
+- Input field for wallet address
 - Time range selector (2024, Last 12 Months, All Time)
-- Redirect to /wrapped/[address] on connect
+- Redirect to /wrapped/[address] on submit
 
 // app/wrapped/[address]/page.tsx
 - Server component that validates address
 - Renders <WrappedDashboard address={address} />
 
 // components/wrapped/WrappedDashboard.tsx
-- Uses useOnchainWrapped hook
+- Uses useWrappedData hook
 - Loading state with skeleton
 - Error boundary
 - Scroll-reveal animations for sections
@@ -1018,7 +974,7 @@ function filterSpam(tokens: TokenBalance[]): TokenBalance[] {
 if (userWantsMultiChain) {
   // Fetch data from multiple chains
   // Aggregate metrics across chains
-  const chains = [base, ethereum, optimism];
+  const chains = [base, ethereum, polygon, arbitrum, hyperEVM];
   const allData = await Promise.all(
     chains.map(chain => fetchWrappedData(address, chain))
   );
@@ -1042,126 +998,50 @@ if (userWantsMultiChain) {
 
 ### Assumptions
 
-1. **Wallet Connection**: User must connect wallet via OnchainKit/Wagmi
-2. **Base Chain Focus**: Primary support for Base Mainnet (chain ID 8453)
+1. **Wallet Address Input**: User provides Ethereum address directly (no wallet connection required)
+2. **Multi-Chain Support**: Data aggregated from 5 chains (Ethereum, Base, Polygon, Arbitrum, HyperEVM)
 3. **Public Data**: Only public blockchain data is analyzed (no private data)
 4. **Time Zones**: All timestamps in UTC, converted to user's local time
 5. **ERC Standards**: Assumes standard ERC-20 tokens and ERC-721/1155 NFTs
-6. **USD Pricing**: Token values calculated in USD using market prices
+6. **USD Pricing**: Token values calculated in USD using Etherscan API pricing
 
 ### Required API Support
 
-#### OnchainKit Requirements
-- ✅ `OnchainKitProvider` with Base chain config
-- ✅ `<Wallet />` component for connection
-- ✅ `useAccount()` hook from Wagmi for address
-
-#### Data API Requirements (Choose One Provider)
-Provider must support:
-- ✅ Wallet transaction history with timestamps
-- ✅ Token balances (ERC-20)
-- ✅ Token transfer history
-- ✅ NFT balances (ERC-721/1155)
-- ✅ NFT transfer history
-- ✅ Historical USD prices for tokens
-- ✅ Gas price data
-- ❓ ENS/Basename resolution (optional, enhance UX)
-- ❓ Contract metadata (optional, for protocol detection)
+#### Etherscan V2 API Requirements
+- ✅ Transaction history with timestamps (all chains)
+- ✅ ERC-20 transfer history (all chains)
+- ✅ Gas price data (all chains)
+- ✅ Token metadata and pricing
+- ✅ Rate limiting: 3 requests/second
 
 #### Infrastructure Requirements
-- ✅ Next.js 14+ with App Router
-- ✅ React 18+
+- ✅ Next.js 16+ with App Router
+- ✅ React 19+
 - ✅ TypeScript
-- ✅ Wagmi for wallet hooks
-- ✅ Recharts or similar for visualizations
-- ✅ Framer Motion or similar for animations
-- ❓ Redis/KV for caching (optional, improve performance)
-
-### User Permissions
-
-1. **Wallet Connection**: User must approve wallet connection
-2. **Address Access**: Public address used for querying blockchain data
-3. **No Signing Required**: Read-only operations, no transaction signing
-4. **Privacy**: User can opt-out of sharing or exporting their Wrapped
-
-### Supported Chains
-
-**Primary**: Base Mainnet (8453)
-
-**Future Support**:
-- Ethereum Mainnet
-- Optimism
-- Arbitrum
-- Other EVM chains
+- ✅ TanStack React Query for data fetching/caching
+- ✅ Recharts for visualizations
+- ✅ Framer Motion for animations
+- ✅ Supabase for caching (optional)
 
 ### Environment Variables
 
 ```bash
-# Required
-NEXT_PUBLIC_ONCHAINKIT_PROJECT_ID=your_project_id
-NEXT_PUBLIC_CHAIN_ID=8453
-
-# Data Provider (server-side only)
-CDP_API_KEY_ID=your_cdp_key_id
-CDP_API_KEY_SECRET=your_cdp_key_secret
+# Required (already set in production)
+ETHERSCAN_API_KEY=your_etherscan_key
 
 # Optional
-NEXT_PUBLIC_WALLET_CONNECT_PROJECT_ID=your_wc_project_id
-NEXT_PUBLIC_SUPABASE_URL=your_supabase_url
-NEXT_PUBLIC_SUPABASE_ANON_KEY=your_anon_key
-SUPABASE_SERVICE_ROLE_KEY=your_service_role_key
+POSTGRES_URL=your_postgres_url
+SUPABASE_URL=your_supabase_url
+SUPABASE_ANON_KEY=your_supabase_key
 ```
 
-### Technical Constraints
-
-1. **API Rate Limits**: Must implement caching and rate limit handling
-2. **Load Time**: Target < 5 seconds for initial data load
-3. **Mobile Responsive**: Must work on mobile devices
-4. **Browser Support**: Modern browsers (Chrome, Firefox, Safari, Edge)
-5. **Data Freshness**: Acceptable lag: up to 24 hours for cached data
-
-### Accessibility Requirements
-
-- ✅ WCAG 2.1 AA compliance
-- ✅ Keyboard navigation
-- ✅ Screen reader support
-- ✅ High contrast mode
-- ✅ Reduced motion preference
-
----
-
-## Implementation Priority
-
-### Phase 1: MVP (Week 1-2)
-- [ ] Basic wallet connection
-- [ ] Transaction count and gas metrics
-- [ ] Simple time range selection (2024, All Time)
-- [ ] Token top 5 list
-- [ ] Basic UI with 3-4 sections
-
-### Phase 2: Enhanced Analytics (Week 3-4)
-- [ ] NFT analytics
-- [ ] DeFi protocol detection
-- [ ] Charts and visualizations
-- [ ] Milestone detection
-- [ ] Full Wrapped flow (all sections)
-
-### Phase 3: Polish (Week 5-6)
-- [ ] Animations and transitions
-- [ ] Share functionality
-- [ ] Performance optimization
-- [ ] Error handling and edge cases
-- [ ] Mobile optimization
-
-### Phase 4: Advanced Features (Future)
-- [ ] Multi-chain support
-- [ ] Historical comparison (2023 vs 2024)
-- [ ] Social features (compare with friends)
-- [ ] Export as PDF/image
-- [ ] Embed Wrapped on external sites
+### Removed Dependencies
+- ❌ OnchainKit (v1.1.2) - removed entirely
+- ❌ Wagmi - removed entirely  
+- ❌ External wallet connection SDKs
 
 ---
 
 ## Conclusion
 
-This specification provides a complete blueprint for building "Onchain Wrapped" - a comprehensive blockchain activity dashboard using OnchainKit, React, and Base chain data APIs. The modular architecture allows for incremental development and easy extension to support additional chains and features in the future.
+This specification provides a complete blueprint for building "Onchain Wrapped" - a comprehensive blockchain activity dashboard using Etherscan V2 API exclusively, React, and multi-chain data aggregation. The modular architecture allows for incremental development and easy extension to support additional chains and features in the future.
