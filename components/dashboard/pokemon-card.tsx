@@ -16,6 +16,7 @@ export function PokemonCard({ data, address, isLoading }: PokemonCardProps) {
   const [animatedScore, setAnimatedScore] = useState(0)
   const chainScore = useMemo(() => {
     const score = data?.summary?.chainScore
+
     console.log("[v0] [PokemonCard] Score calculation:", {
       raw: score,
       type: typeof score,
@@ -23,14 +24,25 @@ export function PokemonCard({ data, address, isLoading }: PokemonCardProps) {
       isValid: typeof score === "number" && score >= 0,
       hasSummary: !!data?.summary,
       summaryKeys: data?.summary ? Object.keys(data.summary) : [],
+      hasData: !!data,
+      dataKeys: data ? Object.keys(data) : [],
     })
 
     if (typeof score === "number" && score >= 0) {
-      console.log("[v0] [PokemonCard] Using score:", score)
+      console.log("[v0] [PokemonCard] Using valid score:", score)
       return score
     }
 
-    console.warn("[v0] [PokemonCard] ⚠️ Invalid score, defaulting to 0. Score value:", score)
+    console.warn("[v0] [PokemonCard] ⚠️ INVALID SCORE - Defaulting to 0")
+    console.warn("[v0] [PokemonCard] Score value:", score, "Type:", typeof score)
+    console.warn("[v0] [PokemonCard] Has summary:", !!data?.summary)
+    console.warn("[v0] [PokemonCard] Data structure:", data ? Object.keys(data) : "no data")
+
+    if (data && !data.summary) {
+      console.error("[v0] [PokemonCard] CRITICAL: Data exists but missing summary object!")
+      console.error("[v0] [PokemonCard] This should never happen - API should return summary")
+    }
+
     return 0
   }, [data])
 

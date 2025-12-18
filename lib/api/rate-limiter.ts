@@ -16,7 +16,7 @@ export class RateLimiter {
 
     this.callsPerSecond = callsPerSecond
     this.minDelay = this.isDeployment
-      ? Math.ceil(1000 / callsPerSecond) - 100 // 200ms for deployment (aggressive)
+      ? Math.ceil(1000 / callsPerSecond) - 150 // 150ms for deployment (very aggressive but safe for Etherscan 5 req/sec limit)
       : Math.ceil(1000 / callsPerSecond) + 100 // 433ms for local dev
 
     console.log(

@@ -16,6 +16,19 @@ async function validateDeploymentEnvironment() {
     throw new Error(`ETHERSCAN_API_KEY is required. See server logs for details.`)
   }
 
+  const apiKey = process.env.ETHERSCAN_API_KEY?.trim()
+  if (apiKey) {
+    console.log("[v0] [API] ETHERSCAN_API_KEY validation:")
+    console.log("[v0] [API] - Length:", apiKey.length, "characters")
+    console.log("[v0] [API] - First 4 chars:", apiKey.substring(0, 4))
+    console.log("[v0] [API] - Last 4 chars:", apiKey.substring(apiKey.length - 4))
+    console.log("[v0] [API] - Contains whitespace:", /\s/.test(apiKey))
+
+    if (apiKey.length < 20) {
+      console.error("[v0] [API] WARNING: API key seems too short, may be invalid")
+    }
+  }
+
   return validation
 }
 
@@ -64,6 +77,8 @@ async function getSupabaseClient() {
 export async function GET(request: NextRequest, { params }: { params: { address: string } }) {
   try {
     console.log("[v0] [API] ========== API REQUEST START ==========")
+    console.log("[v0] [API] Timestamp:", new Date().toISOString())
+    console.log("[v0] [API] Request URL:", request.url)
 
     const envValidation = await validateDeploymentEnvironment()
     console.log("[v0] [API] Environment validation passed")
@@ -171,7 +186,7 @@ export async function GET(request: NextRequest, { params }: { params: { address:
     }
 
     console.log("[v0] [API] Starting sequential multi-chain data fetching with rate limiting...")
-    console.log("[v0] [API] Rate limit: 3 calls/sec with 350ms delay between requests")
+    console.log("[v0] [API] Rate limit: 5 calls/sec with 150ms delay between requests")
     const startTime = Date.now()
 
     let currentStep = 0
@@ -243,11 +258,20 @@ export async function GET(request: NextRequest, { params }: { params: { address:
     )
 
     if (transactions.length === 0) {
-      console.warn("[v0] [API] ⚠️ WARNING: No transactions found for address", address)
-      console.warn("[v0] [API] This may indicate:")
-      console.warn("[v0] [API] 1. Address has no activity on supported chains (valid)")
-      console.warn("[v0] [API] 2. API fetch silently failed (check ETHERSCAN_API_KEY)")
-      console.warn("[v0] [API] 3. Rate limiting issue occurred")
+      console.error("[v0] [API] ========== ZERO TRANSACTIONS DETECTED ==========")
+      console.error("[v0] [API] ⚠️ WARNING: No transactions found for address", address)
+      console.error("[v0] [API] This could indicate:")
+      console.error("[v0] [API] 1. Address has no activity on supported chains (valid but unlikely)")
+      console.error("[v0] [API] 2. ETHERSCAN_API_KEY is invalid or rate limited (CHECK THIS FIRST)")
+      console.error("[v0] [API] 3. API fetch silently failed due to network issues")
+      console.error("[v0] [API] 4. All chains returned errors (check logs above for API errors)")
+      console.error("[v0] [API] ")
+      console.error("[v0] [API] DEBUGGING STEPS:")
+      console.error("[v0] [API] - Verify ETHERSCAN_API_KEY is correct in deployment settings")
+      console.error("[v0] [API] - Check if API key has proper permissions for Etherscan V2")
+      console.error("[v0] [API] - Look for HTTP error codes (429, 403, 401) in logs above")
+      console.error("[v0] [API] - Try testing the address on etherscan.io directly")
+      console.error("[v0] [API] ====================================================")
     }
 
     if (transactions.length > 0) {
@@ -270,6 +294,16 @@ export async function GET(request: NextRequest, { params }: { params: { address:
 
     console.log("[v0] [API] Processing multi-chain analytics...")
     const analyticsEngine = new (await import("@/lib/analytics/wrapped-analytics")).WrappedAnalytics()
+
+    console.log("[v0] [API] Input data validation before analytics:", {
+      hasTransactions: transactions.length > 0,
+      transactionCount: transactions.length,
+      hasTokenBalances: tokenBalances.length > 0,
+      tokenBalancesCount: tokenBalances.length,
+      hasTokenTransfers: tokenTransfers.length > 0,
+      tokenTransfersCount: tokenTransfers.length,
+    })
+
     const analyticsData = await analyticsEngine.computeWrapped(
       address,
       transactions,
@@ -280,6 +314,23 @@ export async function GET(request: NextRequest, { params }: { params: { address:
       timeRange,
     )
 
+    console.log("[v0] [API] Analytics computation completed - Validating response structure...")
+    console.log("[v0] [API] Analytics data keys:", Object.keys(analyticsData || {}))
+    console.log("[v0] [API] Has summary:", !!analyticsData?.summary)
+
+    if (analyticsData?.summary) {
+      console.log("[v0] [API] Summary keys:", Object.keys(analyticsData.summary))
+      console.log("[v0] [API] Summary.chainScore:", {
+        value: analyticsData.summary.chainScore,
+        type: typeof analyticsData.summary.chainScore,
+        isNumber: typeof analyticsData.summary.chainScore === "number",
+      })
+    } else {
+      console.error("[v0] [API] CRITICAL ERROR: summary object is missing from analytics response!")
+      console.error("[v0] [API] This means computeWrapped() returned invalid data structure")
+      console.error("[v0] [API] Available top-level keys:", Object.keys(analyticsData || {}))
+    }
+
     console.log("[v0] [API] Analytics response validation:", {
       hasSummary: !!analyticsData?.summary,
       hasChainScore: typeof analyticsData?.summary?.chainScore === "number",
@@ -289,8 +340,23 @@ export async function GET(request: NextRequest, { params }: { params: { address:
 
     if (!analyticsData?.summary || typeof analyticsData.summary.chainScore !== "number") {
       console.error("[v0] [API] CRITICAL: Analytics returned invalid data structure!")
-      console.error("[v0] [API] Data keys:", Object.keys(analyticsData || {}))
-      throw new Error("Analytics computation failed - invalid response structure")
+      console.error("[v0] [API] Expected: { summary: { chainScore: number, ... }, ... }")
+      console.error("[v0] [API] Received data keys:", Object.keys(analyticsData || {}))
+      console.error("[v0] [API] Summary object:", analyticsData?.summary)
+
+      return NextResponse.json(
+        {
+          error: "Analytics computation returned invalid data structure",
+          details: "Missing summary.chainScore in analytics response",
+          debug: {
+            hasSummary: !!analyticsData?.summary,
+            hasChainScore: typeof analyticsData?.summary?.chainScore === "number",
+            receivedKeys: Object.keys(analyticsData || {}),
+            summaryKeys: analyticsData?.summary ? Object.keys(analyticsData.summary) : [],
+          },
+        },
+        { status: 500 },
+      )
     }
 
     console.log("[v0] [API] Multi-chain analytics computed successfully")
@@ -411,13 +477,14 @@ export async function GET(request: NextRequest, { params }: { params: { address:
     }
     console.error("[v0] [API] Environment at error time:")
     console.error("[v0] [API] - ETHERSCAN_API_KEY present:", !!process.env.ETHERSCAN_API_KEY)
+    console.error("[v0] [API] - ETHERSCAN_API_KEY length:", process.env.ETHERSCAN_API_KEY?.length || 0)
     console.error("[v0] [API] - NODE_ENV:", process.env.NODE_ENV)
     console.error("[v0] [API] ========== API REQUEST END (ERROR) ==========")
     return NextResponse.json(
       {
         error: "Failed to fetch wrapped data",
         details: error instanceof Error ? error.message : "Unknown error",
-        hint: "Check server logs for ETHERSCAN_API_KEY configuration",
+        hint: "Check server logs for ETHERSCAN_API_KEY configuration and API fetch errors",
       },
       { status: 500 },
     )

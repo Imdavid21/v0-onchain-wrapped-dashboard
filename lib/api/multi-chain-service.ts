@@ -52,21 +52,27 @@ export class MultiChainService implements IBlockchainDataService {
   constructor(chains?: ChainKey[], onProgress?: (progress: any) => void) {
     console.log("[v0] [MultiChain] Initializing Etherscan V2 unified data aggregation...")
 
-    const etherscanApiKey = process.env.ETHERSCAN_API_KEY
+    const etherscanApiKey = process.env.ETHERSCAN_API_KEY?.trim()
     if (!etherscanApiKey) {
       this.initializationError = "ETHERSCAN_API_KEY must be configured"
       console.error(`[v0] [MultiChain] ${this.initializationError}`)
       throw new Error(this.initializationError)
     }
 
+    if (etherscanApiKey.length < 20) {
+      console.error(`[v0] [MultiChain] ETHERSCAN_API_KEY appears invalid (too short: ${etherscanApiKey.length} chars)`)
+      throw new Error("ETHERSCAN_API_KEY appears to be invalid or incomplete")
+    }
+
     this.apiKey = etherscanApiKey
     this.chains = chains || ["ethereum", "base", "polygon", "arbitrum", "hyperevm"]
 
-    this.rateLimiter = new RateLimiter(3)
+    this.rateLimiter = new RateLimiter(5)
 
     this.progressCallback = onProgress
     console.log(`[v0] [MultiChain] Initialized for chains: ${this.chains.join(", ")}`)
-    console.log(`[v0] [MultiChain] Using Etherscan V2 API with 3 req/sec rate limit`)
+    console.log(`[v0] [MultiChain] Using Etherscan V2 API with 5 req/sec rate limit`)
+    console.log(`[v0] [MultiChain] API Key length: ${etherscanApiKey.length} characters`)
   }
 
   private reportProgress(step: string, current: number, total: number, chain?: string) {
@@ -81,7 +87,7 @@ export class MultiChainService implements IBlockchainDataService {
     params: Record<string, string> = {},
   ): Promise<any> {
     const config = CHAIN_CONFIGS[chainKey]
-    const FETCH_TIMEOUT = 15000 // 15 seconds per request
+    const FETCH_TIMEOUT = 25000
 
     return this.rateLimiter.execute(async () => {
       const url = new URL("https://api.etherscan.io/v2/api")
@@ -97,56 +103,119 @@ export class MultiChainService implements IBlockchainDataService {
       const debugUrl = url.toString().replace(this.apiKey, "***")
       console.log(`[v0] [MultiChain] [${config.name}] ${endpoint} -> ${debugUrl}`)
 
-      try {
-        const controller = new AbortController()
-        const timeoutId = setTimeout(() => controller.abort(), FETCH_TIMEOUT)
+      let lastError: Error | null = null
+      const maxRetries = 2
 
-        const response = await fetch(url.toString(), {
-          headers: { accept: "application/json" },
-          signal: controller.signal,
-        })
+      for (let attempt = 1; attempt <= maxRetries; attempt++) {
+        try {
+          const controller = new AbortController()
+          const timeoutId = setTimeout(() => controller.abort(), FETCH_TIMEOUT)
 
-        clearTimeout(timeoutId)
+          console.log(`[v0] [MultiChain] [${config.name}] Attempt ${attempt}/${maxRetries}`)
 
-        if (!response.ok) {
-          console.error(`[v0] [MultiChain] [${config.name}] HTTP ${response.status}`)
-          return null
-        }
+          const response = await fetch(url.toString(), {
+            headers: { accept: "application/json" },
+            signal: controller.signal,
+          })
 
-        const contentType = response.headers.get("content-type")
-        if (!contentType || !contentType.includes("application/json")) {
-          const textResponse = await response.text()
-          console.error(`[v0] [MultiChain] [${config.name}] Non-JSON response: ${textResponse.substring(0, 100)}`)
-          return null
-        }
+          clearTimeout(timeoutId)
 
-        const data = await response.json()
+          if (!response.ok) {
+            console.error(`[v0] [MultiChain] [${config.name}] HTTP ${response.status}: ${response.statusText}`)
 
-        // Handle V2 API responses
-        if (data.status === "0" || data.status === 0) {
-          if (data.message?.includes("No") || data.message?.includes("not found")) {
-            console.log(`[v0] [MultiChain] [${config.name}] No data found (valid empty result)`)
-            return { result: [] }
+            try {
+              const errorText = await response.text()
+              console.error(`[v0] [MultiChain] [${config.name}] Error response body:`, errorText.substring(0, 200))
+
+              // If it's a rate limit error, wait and retry
+              if (response.status === 429 && attempt < maxRetries) {
+                console.log(`[v0] [MultiChain] [${config.name}] Rate limited, waiting 2s before retry...`)
+                await new Promise((resolve) => setTimeout(resolve, 2000))
+                continue
+              }
+            } catch (e) {
+              console.error(`[v0] [MultiChain] [${config.name}] Could not read error body`)
+            }
+
+            // Don't return null immediately - try to retry
+            if (attempt < maxRetries) {
+              await new Promise((resolve) => setTimeout(resolve, 1000 * attempt))
+              continue
+            }
+            return null
           }
-          console.warn(`[v0] [MultiChain] [${config.name}] API error: ${data.message}`)
-          return null
-        }
 
-        const count = Array.isArray(data.result) ? data.result.length : "1"
-        console.log(`[v0] [MultiChain] [${config.name}] ✓ Fetched ${count} records`)
-        return data
-      } catch (error) {
-        if (error instanceof Error) {
-          if (error.name === "AbortError") {
-            console.error(`[v0] [MultiChain] [${config.name}] Request timeout after ${FETCH_TIMEOUT}ms`)
+          const contentType = response.headers.get("content-type")
+          if (!contentType || !contentType.includes("application/json")) {
+            const textResponse = await response.text()
+            console.error(`[v0] [MultiChain] [${config.name}] Non-JSON response: ${textResponse.substring(0, 100)}`)
+
+            if (attempt < maxRetries) {
+              await new Promise((resolve) => setTimeout(resolve, 1000 * attempt))
+              continue
+            }
+            return null
+          }
+
+          const data = await response.json()
+
+          // Handle V2 API responses
+          if (data.status === "0" || data.status === 0) {
+            if (data.message?.includes("No") || data.message?.includes("not found")) {
+              console.log(`[v0] [MultiChain] [${config.name}] No data found (valid empty result)`)
+              return { result: [] }
+            }
+
+            console.warn(`[v0] [MultiChain] [${config.name}] API error: ${data.message}`)
+            console.warn(`[v0] [MultiChain] [${config.name}] API result:`, data.result)
+
+            // Check if it's an API key issue
+            if (data.message?.toLowerCase().includes("invalid") || data.message?.toLowerCase().includes("api key")) {
+              console.error(`[v0] [MultiChain] [${config.name}] API KEY ISSUE DETECTED!`)
+              console.error(`[v0] [MultiChain] [${config.name}] Check that ETHERSCAN_API_KEY is correct in deployment`)
+              throw new Error(`Etherscan API Key issue: ${data.message}`)
+            }
+
+            if (attempt < maxRetries) {
+              await new Promise((resolve) => setTimeout(resolve, 1000 * attempt))
+              continue
+            }
+            return null
+          }
+
+          const count = Array.isArray(data.result) ? data.result.length : "1"
+          console.log(`[v0] [MultiChain] [${config.name}] ✓ Fetched ${count} records`)
+          return data
+        } catch (error) {
+          lastError = error as Error
+
+          if (error instanceof Error) {
+            if (error.name === "AbortError") {
+              console.error(
+                `[v0] [MultiChain] [${config.name}] Request timeout after ${FETCH_TIMEOUT}ms (attempt ${attempt}/${maxRetries})`,
+              )
+            } else {
+              console.error(
+                `[v0] [MultiChain] [${config.name}] Fetch failed (attempt ${attempt}/${maxRetries}): ${error.message}`,
+              )
+            }
           } else {
-            console.error(`[v0] [MultiChain] [${config.name}] Fetch failed: ${error.message}`)
+            console.error(`[v0] [MultiChain] [${config.name}] Fetch failed (attempt ${attempt}/${maxRetries}):`, error)
           }
-        } else {
-          console.error(`[v0] [MultiChain] [${config.name}] Fetch failed:`, error)
+
+          // If not last attempt, wait before retrying
+          if (attempt < maxRetries) {
+            const waitTime = 1000 * attempt // 1s, 2s
+            console.log(`[v0] [MultiChain] [${config.name}] Waiting ${waitTime}ms before retry...`)
+            await new Promise((resolve) => setTimeout(resolve, waitTime))
+          }
         }
-        return null
       }
+
+      console.error(`[v0] [MultiChain] [${config.name}] ALL RETRIES EXHAUSTED for ${endpoint}`)
+      console.error(`[v0] [MultiChain] [${config.name}] Last error:`, lastError?.message || "Unknown error")
+      console.error(`[v0] [MultiChain] [${config.name}] This will result in empty data for this chain`)
+      return null
     }, `${config.name} ${endpoint}`)
   }
 
@@ -157,18 +226,25 @@ export class MultiChainService implements IBlockchainDataService {
 
   async getTransactions(address: string, timeRange: TimeRange): Promise<WalletTransaction[]> {
     console.log("[v0] [MultiChain] Fetching transactions from all chains via Etherscan V2...")
+    console.log("[v0] [MultiChain] Address:", address)
+    console.log("[v0] [MultiChain] Chains:", this.chains.join(", "))
 
     const ethPrice = await EtherscanPriceService.getETHPrice()
     console.log(`[v0] [MultiChain] Using ETH price: $${ethPrice} for volume calculations`)
 
     const allTransactions: WalletTransaction[] = []
     const totalChains = this.chains.length
+    const failedChains: string[] = []
+    const successChains: string[] = []
 
     for (let i = 0; i < this.chains.length; i++) {
       const chainKey = this.chains[i]
       const config = CHAIN_CONFIGS[chainKey]
 
       this.reportProgress("Fetching transactions", i + 1, totalChains, config.name)
+
+      console.log(`[v0] [MultiChain] [${config.name}] Starting transaction fetch...`)
+      const startTime = Date.now()
 
       const data = await this.fetchFromChain(chainKey, `transactions`, {
         module: "account",
@@ -181,8 +257,12 @@ export class MultiChainService implements IBlockchainDataService {
         sort: "desc",
       })
 
+      const fetchDuration = Date.now() - startTime
+      console.log(`[v0] [MultiChain] [${config.name}] Fetch completed in ${fetchDuration}ms`)
+
       if (!data || !data.result || !Array.isArray(data.result)) {
-        console.log(`[v0] [MultiChain] [${config.name}] No transactions (continuing)`)
+        console.log(`[v0] [MultiChain] [${config.name}] ❌ No transactions fetched (API may have failed)`)
+        failedChains.push(config.name)
         continue
       }
 
@@ -212,19 +292,30 @@ export class MultiChainService implements IBlockchainDataService {
         })
 
       allTransactions.push(...transactions)
+      successChains.push(config.name)
 
       const chainVolume = transactions.reduce((sum, tx) => sum + (tx.valueUSD || 0), 0)
       console.log(
-        `[v0] [MultiChain] [${config.name}] Found ${transactions.length} transactions, $${chainVolume.toFixed(2)} volume`,
+        `[v0] [MultiChain] [${config.name}] ✓ Found ${transactions.length} transactions, $${chainVolume.toFixed(2)} volume`,
       )
     }
 
     allTransactions.sort((a, b) => b.timestamp - a.timestamp)
 
     const totalVolume = allTransactions.reduce((sum, tx) => sum + (tx.valueUSD || 0), 0)
-    console.log(
-      `[v0] [MultiChain] Total transactions aggregated: ${allTransactions.length}, $${totalVolume.toFixed(2)} total volume`,
-    )
+
+    console.log("[v0] [MultiChain] ========== TRANSACTION FETCH SUMMARY ==========")
+    console.log(`[v0] [MultiChain] Total transactions: ${allTransactions.length}`)
+    console.log(`[v0] [MultiChain] Total volume: $${totalVolume.toFixed(2)}`)
+    console.log(`[v0] [MultiChain] Successful chains (${successChains.length}): ${successChains.join(", ") || "NONE"}`)
+    console.log(`[v0] [MultiChain] Failed chains (${failedChains.length}): ${failedChains.join(", ") || "NONE"}`)
+
+    if (allTransactions.length === 0 && failedChains.length > 0) {
+      console.error("[v0] [MultiChain] ⚠️ CRITICAL: Zero transactions with failed chains detected!")
+      console.error("[v0] [MultiChain] This indicates API fetch failures, not an empty wallet")
+      console.error("[v0] [MultiChain] Check ETHERSCAN_API_KEY configuration and API status")
+    }
+    console.log("[v0] [MultiChain] ===============================================")
 
     return allTransactions
   }

@@ -58,6 +58,7 @@ export function useWrappedData(address?: string, forceRefresh = false) {
       }
 
       const rawData = await response.json()
+
       console.log("[v0] [Hook] Response data structure:", {
         hasSummary: !!rawData?.summary,
         hasTransactions: !!rawData?.transactions,
@@ -66,10 +67,18 @@ export function useWrappedData(address?: string, forceRefresh = false) {
         keys: Object.keys(rawData || {}),
       })
 
+      if (rawData?.error) {
+        console.error("[v0] [Hook] API returned error response:", rawData)
+        throw new Error(rawData.error + (rawData.details ? `: ${rawData.details}` : ""))
+      }
+
       if (!rawData?.summary) {
         console.error("[v0] [Hook] CRITICAL: Missing summary object in response!")
         console.error("[v0] [Hook] Raw response keys:", Object.keys(rawData || {}))
-        throw new Error("Invalid response structure - missing summary data")
+        console.error("[v0] [Hook] This indicates the API /wrapped/[address] endpoint returned incomplete data")
+        console.error("[v0] [Hook] Expected structure: { summary: { chainScore: number }, transactions: {...}, ... }")
+        console.error("[v0] [Hook] Received structure keys:", Object.keys(rawData))
+        throw new Error("Invalid response structure - missing summary data. Check API logs for details.")
       }
 
       if (typeof rawData.summary.chainScore !== "number") {
@@ -77,7 +86,10 @@ export function useWrappedData(address?: string, forceRefresh = false) {
           type: typeof rawData.summary.chainScore,
           value: rawData.summary.chainScore,
         })
-        // Don't throw - let it default to 0, but log it
+        console.error("[v0] [Hook] Summary keys available:", Object.keys(rawData.summary))
+        throw new Error(
+          `Invalid chainScore: expected number, got ${typeof rawData.summary.chainScore}. Value: ${rawData.summary.chainScore}`,
+        )
       }
 
       console.log("[v0] [Hook] Successfully fetched wrapped data", {
