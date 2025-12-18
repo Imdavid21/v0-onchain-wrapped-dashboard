@@ -12,7 +12,17 @@ export function useWrappedData(address?: string, forceRefresh = false) {
       console.log("[v0] [Hook] Fetching wrapped data for:", address)
 
       const url = `/api/wrapped/${address}${forceRefresh ? "?refresh=true" : ""}`
+      console.log("[v0] [Hook] Request URL:", url)
+      console.log("[v0] [Hook] Starting fetch...")
+
       const response = await fetch(url)
+      console.log("[v0] [Hook] Response received:", {
+        status: response.status,
+        statusText: response.statusText,
+        headers: {
+          contentType: response.headers.get("content-type"),
+        },
+      })
 
       if (!response.ok) {
         let errorMessage = "Failed to fetch wrapped data"
@@ -48,12 +58,35 @@ export function useWrappedData(address?: string, forceRefresh = false) {
       }
 
       const rawData = await response.json()
+      console.log("[v0] [Hook] Response data structure:", {
+        hasSummary: !!rawData?.summary,
+        hasTransactions: !!rawData?.transactions,
+        chainScore: rawData?.summary?.chainScore,
+        totalTx: rawData?.transactions?.totalTransactions,
+        keys: Object.keys(rawData || {}),
+      })
+
+      if (!rawData?.summary) {
+        console.error("[v0] [Hook] CRITICAL: Missing summary object in response!")
+        console.error("[v0] [Hook] Raw response keys:", Object.keys(rawData || {}))
+        throw new Error("Invalid response structure - missing summary data")
+      }
+
+      if (typeof rawData.summary.chainScore !== "number") {
+        console.error("[v0] [Hook] CRITICAL: chainScore is not a number!", {
+          type: typeof rawData.summary.chainScore,
+          value: rawData.summary.chainScore,
+        })
+        // Don't throw - let it default to 0, but log it
+      }
+
       console.log("[v0] [Hook] Successfully fetched wrapped data", {
         score: rawData?.summary?.chainScore,
         transactions: rawData?.transactions?.totalTransactions,
+        tokens: rawData?.tokens?.uniqueTokensInteracted,
+        validData: !!(rawData?.transactions?.totalTransactions > 0),
       })
 
-      // Data is already processed by the API route
       return rawData as OnchainWrappedData
     },
     enabled: !!address,

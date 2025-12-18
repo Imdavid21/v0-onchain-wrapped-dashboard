@@ -190,8 +190,15 @@ export async function GET(request: NextRequest, { params }: { params: { address:
       maxDuration * 1000, // Increased timeout to 60s
       "Multi-Chain Transactions",
     ).catch((err) => {
-      console.error("[v0] [API] Transactions fetch failed:", err.message)
+      console.error("[v0] [API] CRITICAL: Transactions fetch failed - returning empty array:", err.message)
+      console.error("[v0] [API] Error details:", err)
       return []
+    })
+
+    console.log("[v0] [API] Transactions fetch result:", {
+      count: transactions.length,
+      isArray: Array.isArray(transactions),
+      isEmpty: transactions.length === 0,
     })
 
     updateProgress("Fetching token balances from all chains...")
@@ -200,7 +207,7 @@ export async function GET(request: NextRequest, { params }: { params: { address:
       maxDuration * 1000, // Increased timeout to 60s
       "Multi-Chain Token Balances",
     ).catch((err) => {
-      console.error("[v0] [API] Token balances fetch failed:", err.message)
+      console.error("[v0] [API] Token balances fetch failed - returning empty array:", err.message)
       return []
     })
 
@@ -212,7 +219,7 @@ export async function GET(request: NextRequest, { params }: { params: { address:
       maxDuration * 1000, // Increased timeout to 60s
       "Multi-Chain Token Transfers",
     ).catch((err) => {
-      console.error("[v0] [API] Token transfers fetch failed:", err.message)
+      console.error("[v0] [API] Token transfers fetch failed - returning empty array:", err.message)
       return []
     })
 
@@ -234,6 +241,14 @@ export async function GET(request: NextRequest, { params }: { params: { address:
       "NFT Transfers:",
       nftTransfers.length,
     )
+
+    if (transactions.length === 0) {
+      console.warn("[v0] [API] ⚠️ WARNING: No transactions found for address", address)
+      console.warn("[v0] [API] This may indicate:")
+      console.warn("[v0] [API] 1. Address has no activity on supported chains (valid)")
+      console.warn("[v0] [API] 2. API fetch silently failed (check ETHERSCAN_API_KEY)")
+      console.warn("[v0] [API] 3. Rate limiting issue occurred")
+    }
 
     if (transactions.length > 0) {
       const chainDistribution: Record<string, number> = {}
@@ -264,6 +279,20 @@ export async function GET(request: NextRequest, { params }: { params: { address:
       tokenBalances,
       timeRange,
     )
+
+    console.log("[v0] [API] Analytics response validation:", {
+      hasSummary: !!analyticsData?.summary,
+      hasChainScore: typeof analyticsData?.summary?.chainScore === "number",
+      chainScore: analyticsData?.summary?.chainScore,
+      txCount: analyticsData?.transactions?.totalTransactions,
+    })
+
+    if (!analyticsData?.summary || typeof analyticsData.summary.chainScore !== "number") {
+      console.error("[v0] [API] CRITICAL: Analytics returned invalid data structure!")
+      console.error("[v0] [API] Data keys:", Object.keys(analyticsData || {}))
+      throw new Error("Analytics computation failed - invalid response structure")
+    }
+
     console.log("[v0] [API] Multi-chain analytics computed successfully")
 
     const supabase = await getSupabaseClient()

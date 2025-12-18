@@ -16,9 +16,23 @@ export function PokemonCard({ data, address, isLoading }: PokemonCardProps) {
   const [animatedScore, setAnimatedScore] = useState(0)
   const chainScore = useMemo(() => {
     const score = data?.summary?.chainScore
-    console.log("[v0] [PokemonCard] Score value:", { raw: score, type: typeof score })
-    return typeof score === "number" && score >= 0 ? score : 0
-  }, [data?.summary?.chainScore])
+    console.log("[v0] [PokemonCard] Score calculation:", {
+      raw: score,
+      type: typeof score,
+      isNumber: typeof score === "number",
+      isValid: typeof score === "number" && score >= 0,
+      hasSummary: !!data?.summary,
+      summaryKeys: data?.summary ? Object.keys(data.summary) : [],
+    })
+
+    if (typeof score === "number" && score >= 0) {
+      console.log("[v0] [PokemonCard] Using score:", score)
+      return score
+    }
+
+    console.warn("[v0] [PokemonCard] ⚠️ Invalid score, defaulting to 0. Score value:", score)
+    return 0
+  }, [data])
 
   const dominantChain = useMemo(() => {
     const chains = {
