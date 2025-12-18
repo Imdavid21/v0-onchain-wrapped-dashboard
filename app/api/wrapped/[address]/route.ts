@@ -1,6 +1,7 @@
 import { type NextRequest, NextResponse } from "next/server"
 import { MultiChainService } from "@/lib/api/multi-chain-service"
-import type { IBlockchainDataService, WalletTransaction } from "@/lib/api/data-service.interface"
+import type { IBlockchainDataService } from "@/lib/api/data-service.interface"
+import type { WalletTransaction } from "@/types/onchain-wrapped"
 
 const CACHE_VALIDITY_HOURS = 24
 
@@ -62,7 +63,7 @@ async function getSupabaseClient() {
   }
 }
 
-export async function GET(request: NextRequest, { params }: { params: Promise<{ address: string }> }) {
+export async function GET(request: NextRequest, { params }: { params: { address: string } }) {
   try {
     console.log("[v0] [API] ========== API REQUEST START ==========")
     console.log("[v0] [API] Environment check:")
@@ -74,7 +75,7 @@ export async function GET(request: NextRequest, { params }: { params: Promise<{ 
     console.log("[v0] [API] - SUPABASE_ANON_KEY present:", !!process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY)
     console.log("[v0] [API] - CDP_CLIENT_API_KEY present:", !!process.env.CDP_CLIENT_API_KEY)
 
-    const { address } = await params
+    const { address } = params
     const { searchParams } = new URL(request.url)
     const forceRefresh = searchParams.get("refresh") === "true"
 

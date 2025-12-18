@@ -3,20 +3,12 @@
 import { useState, useEffect } from "react"
 import { Trophy, Medal, Award, Search, TrendingUp } from "lucide-react"
 import { useRouter } from "next/navigation"
-import { useName } from "@coinbase/onchainkit/identity"
-import { base } from "viem/chains"
 import { getLeaderboard } from "@/lib/utils/leaderboard"
 
-// Helper component to fetch and display basename
+// Display truncated addresses instead of attempting to fetch basenames for every entry
 function UserDisplay({ address }: { address: string }) {
-  const { data: basename, isLoading } = useName({
-    address: address as `0x${string}`,
-    chain: base,
-  })
-
-  const displayName = basename || `${address.slice(0, 6)}...${address.slice(-4)}`
-
-  return <span className="font-mono text-sm">{isLoading ? "Loading..." : displayName}</span>
+  const displayName = `${address.slice(0, 6)}...${address.slice(-4)}`
+  return <span className="font-mono text-sm">{displayName}</span>
 }
 
 export function LeaderboardView() {
@@ -222,7 +214,8 @@ export function LeaderboardView() {
               {rankedEntries.map((entry, index) => (
                 <tr
                   key={entry.address}
-                  className="border-b border-foreground/30 last:border-b-0 hover:bg-hatch/30 transition-colors"
+                  className="border-b border-foreground/30 last:border-b-0 hover:bg-hatch/30 transition-colors cursor-pointer"
+                  onClick={() => handleViewProfile(entry.address)}
                 >
                   <td className="p-4">
                     <div className="flex items-center gap-2 font-bold">
