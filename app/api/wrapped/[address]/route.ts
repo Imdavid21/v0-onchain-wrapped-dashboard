@@ -2,7 +2,7 @@ import { type NextRequest, NextResponse } from "next/server"
 import { MultiChainService } from "@/lib/api/multi-chain-service"
 import type { IBlockchainDataService } from "@/lib/api/data-service.interface"
 
-const CACHE_VALIDITY_HOURS = 24
+const CACHE_VALIDITY_HOURS = 1 // Reduced cache validity from 24 hours to 1 hour for testing
 
 async function getDataService(onProgress?: (progress: any) => void): Promise<IBlockchainDataService> {
   console.log("[v0] [API] Initializing MultiChain data service for all supported networks")

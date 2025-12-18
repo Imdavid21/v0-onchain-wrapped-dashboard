@@ -1,7 +1,7 @@
 "use client"
 
 import type React from "react"
-import { useEffect, useState } from "react"
+import { useEffect, useState, useMemo } from "react"
 import type { WrappedData } from "@/types/onchain-wrapped"
 import { Activity, TrendingUp, Flame, Calendar, Zap, Users, DollarSign, ArrowDownRight } from "lucide-react"
 import { useName } from "@coinbase/onchainkit/identity"
@@ -52,7 +52,7 @@ export function PokemonCard({ data, address, isLoading }: PokemonCardProps) {
   const [animatedScore, setAnimatedScore] = useState(0)
   const chainScore = data?.summary?.chainScore || 0
 
-  const getDominantChain = () => {
+  const dominantChain = useMemo(() => {
     const chains = {
       1: { name: "Ethereum", logo: "/images/eth-diamond-purple.png", logoType: "image" as const },
       8453: { name: "Base", logo: null, logoType: "svg" as const },
@@ -70,6 +70,8 @@ export function PokemonCard({ data, address, isLoading }: PokemonCardProps) {
       const totalTx = Object.values(chainBreakdown).reduce((sum, c) => sum + c.transactionCount, 0)
       const totalVolume = Object.values(chainBreakdown).reduce((sum, c) => sum + Number(c.volumeUSD), 0)
 
+      console.log(`[v0] Calculating dominant chain from ${Object.keys(chainBreakdown).length} chains`)
+
       for (const [chainIdStr, chainData] of Object.entries(chainBreakdown)) {
         const chainId = Number(chainIdStr)
         if (!(chainId in chains)) continue
@@ -78,10 +80,6 @@ export function PokemonCard({ data, address, isLoading }: PokemonCardProps) {
         const volumePercent = totalVolume > 0 ? Number(chainData.volumeUSD) / totalVolume : 0
         const weightedScore = txPercent * 0.4 + volumePercent * 0.6
 
-        console.log(
-          `[v0] Chain ${chainData.chainName}: tx=${chainData.transactionCount} (${(txPercent * 100).toFixed(1)}%), vol=$${chainData.volumeUSD} (${(volumePercent * 100).toFixed(1)}%), score=${(weightedScore * 100).toFixed(1)}%`,
-        )
-
         if (weightedScore > maxScore) {
           maxScore = weightedScore
           dominantChainId = chainId
@@ -89,7 +87,7 @@ export function PokemonCard({ data, address, isLoading }: PokemonCardProps) {
       }
 
       console.log(
-        `[v0] Dominant chain determined: ${chains[dominantChainId as keyof typeof chains]?.name || "Unknown"} (chainId: ${dominantChainId})`,
+        `[v0] Dominant chain: ${chains[dominantChainId as keyof typeof chains]?.name || "Unknown"} (chainId: ${dominantChainId}, score: ${(maxScore * 100).toFixed(1)}%)`,
       )
 
       return {
@@ -100,9 +98,8 @@ export function PokemonCard({ data, address, isLoading }: PokemonCardProps) {
 
     console.log(`[v0] No chain breakdown data, defaulting to Ethereum`)
     return { chainId: 1 as keyof typeof CHAIN_STYLES, ...chains[1] }
-  }
+  }, [data?.summary?.chainBreakdown])
 
-  const dominantChain = getDominantChain()
   const chainStyle = CHAIN_STYLES[dominantChain.chainId] || CHAIN_STYLES[1]
 
   const { data: ensName, isLoading: isLoadingEnsName } = useEnsName({

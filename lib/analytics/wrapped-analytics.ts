@@ -174,6 +174,8 @@ export class WrappedAnalytics {
           type: "no transactions",
           hash: "",
         },
+        topSentTransactions: [],
+        topReceivedTransactions: [],
       }
     }
 

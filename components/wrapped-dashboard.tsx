@@ -13,9 +13,10 @@ import { PokemonCard } from "@/components/dashboard/pokemon-card"
 
 interface WrappedDashboardProps {
   manualAddress?: string
+  forceRefresh?: boolean
 }
 
-export function WrappedDashboard({ manualAddress }: WrappedDashboardProps) {
+export function WrappedDashboard({ manualAddress, forceRefresh = false }: WrappedDashboardProps) {
   const { address: connectedAddress } = useAccount()
   const address = manualAddress || connectedAddress
 
@@ -24,7 +25,7 @@ export function WrappedDashboard({ manualAddress }: WrappedDashboardProps) {
   const [currentStep, setCurrentStep] = useState("Initializing...")
   const [currentChain, setCurrentChain] = useState<string>("")
 
-  const { data: wrappedData, isLoading, error, refetch } = useWrappedData(address)
+  const { data: wrappedData, isLoading, error, refetch } = useWrappedData(address, forceRefresh)
 
   const { data: basename } = useName({
     address: address as `0x${string}`,
@@ -160,9 +161,7 @@ export function WrappedDashboard({ manualAddress }: WrappedDashboardProps) {
               </div>
             </div>
 
-            <p className="text-xs font-mono text-muted-foreground/80 leading-relaxed mt-4">
-              ETH • BASE • POLYGON • ARB • HYPEREVM
-            </p>
+            
 
             <p className="text-xs font-mono text-muted-foreground/70 mt-4 px-4 leading-relaxed">
               Data may be inaccurate due to reliance on multiple APIs, but the card looks based AF.

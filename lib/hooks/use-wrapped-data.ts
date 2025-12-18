@@ -3,16 +3,16 @@
 import { useQuery } from "@tanstack/react-query"
 import type { OnchainWrappedData } from "@/types/onchain-wrapped"
 
-export function useWrappedData(address?: string) {
+export function useWrappedData(address?: string, forceRefresh = false) {
   return useQuery({
-    queryKey: ["wrapped-data", address, "v2"], // Added version to invalidate cache
+    queryKey: ["wrapped-data", address, "v2", forceRefresh], // Added forceRefresh to queryKey to invalidate cache when true
     queryFn: async () => {
       if (!address) throw new Error("No address provided")
 
       console.log("[v0] [Hook] Fetching wrapped data for:", address)
 
-      // Fetch data from API route
-      const response = await fetch(`/api/wrapped/${address}`)
+      const url = `/api/wrapped/${address}${forceRefresh ? "?refresh=true" : ""}`
+      const response = await fetch(url)
 
       if (!response.ok) {
         let errorMessage = "Failed to fetch wrapped data"
