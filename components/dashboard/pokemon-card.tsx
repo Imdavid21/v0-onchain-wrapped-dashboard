@@ -139,13 +139,12 @@ export function PokemonCard({ data, address, isLoading }: PokemonCardProps) {
   }, [chainScore, isLoading])
 
   const getSkillLevel = (score: number) => {
-    const rankName = chainStyle.rank
-    if (score >= 80) return `${rankName} LEGEND`
-    if (score >= 65) return `${rankName} ELITE`
-    if (score >= 50) return `${rankName} PRO`
-    if (score >= 35) return `${rankName}`
-    if (score >= 20) return `${rankName} ROOKIE`
-    return "NEWCOMER"
+    if (score >= 91) return "LEGENDARY"
+    if (score >= 71) return "ELITE"
+    if (score >= 51) return "EXPERT"
+    if (score >= 31) return "SKILLED"
+    if (score >= 11) return "BEGINNER"
+    return "NPC"
   }
 
   const getScoreColor = (score: number) => {

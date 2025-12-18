@@ -20,7 +20,18 @@ export function SummarySection({ data }: SummarySectionProps) {
 
   const summary = {
     engagementScore: chainScore,
-    rank: chainScore >= 75 ? "Power User" : chainScore >= 50 ? "Active User" : "Explorer",
+    rank:
+      chainScore >= 91
+        ? "LEGENDARY"
+        : chainScore >= 71
+          ? "ELITE"
+          : chainScore >= 51
+            ? "EXPERT"
+            : chainScore >= 31
+              ? "SKILLED"
+              : chainScore >= 11
+                ? "BEGINNER"
+                : "NPC",
     totalValue: "$7,127",
     yearHighlight: `Most active during ${mostActiveMonth}`,
   }
