@@ -24,6 +24,17 @@ export function WrappedDashboard({ manualAddress, forceRefresh = false }: Wrappe
   const { data: wrappedData, isLoading, error, refetch } = useWrappedData(address, forceRefresh)
 
   useEffect(() => {
+    console.log("[v0] [Dashboard] State update:", {
+      hasData: !!wrappedData,
+      isLoading,
+      hasError: !!error,
+      address,
+      dataScore: wrappedData?.summary?.chainScore,
+      dataTx: wrappedData?.transactions?.totalTransactions,
+    })
+  }, [wrappedData, isLoading, error, address])
+
+  useEffect(() => {
     if (isLoading && !loadingStartTime) {
       setLoadingStartTime(Date.now())
       setProgressPercent(0)
@@ -169,8 +180,9 @@ export function WrappedDashboard({ manualAddress, forceRefresh = false }: Wrappe
     )
   }
 
-  if (!wrappedData) {
-    const errorMessage = error?.message || "ADDRESS IS REQUIRED"
+  // This prevents showing error state when data actually exists
+  if (!isLoading && !wrappedData && error) {
+    const errorMessage = error?.message || "Failed to fetch data"
     const isNetworkError = errorMessage.includes("fetch") || errorMessage.includes("network")
     const isServerError = errorMessage.includes("500") || errorMessage.includes("initialization")
 
@@ -208,14 +220,38 @@ export function WrappedDashboard({ manualAddress, forceRefresh = false }: Wrappe
             </div>
           </div>
 
-          <SummaryCard data={null} />
-          <TimelineCard data={null} />
           <FooterCard address={address} data={null} />
         </div>
       </div>
     )
   }
 
+  if (!wrappedData) {
+    console.error("[v0] [Dashboard] ERROR: No data, not loading, no error - invalid state!")
+    return (
+      <div className="min-h-screen py-12">
+        <div className="max-w-7xl mx-auto px-6 space-y-12">
+          <div className="max-w-md mx-auto">
+            <PokemonCard key={address} data={null} address={address} />
+          </div>
+          <div className="flex items-center justify-center p-4">
+            <div className="blueprint-card p-10 text-center space-y-6 max-w-md animate-blueprint-fade">
+              <div className="w-20 h-20 mx-auto border-4 border-foreground flex items-center justify-center bg-crosshatch opacity-20">
+                <span className="text-4xl font-bold">!</span>
+              </div>
+              <div className="space-y-3">
+                <p className="text-2xl font-bold uppercase tracking-wide">PLEASE ENTER ADDRESS</p>
+                <p className="text-sm font-mono uppercase tracking-wider opacity-70">Enter a wallet address to begin</p>
+              </div>
+            </div>
+          </div>
+          <FooterCard address={address} data={null} />
+        </div>
+      </div>
+    )
+  }
+
+  console.log("[v0] [Dashboard] Rendering with data")
   return (
     <div className="min-h-screen py-12">
       <div className="max-w-7xl mx-auto px-6 space-y-12">
