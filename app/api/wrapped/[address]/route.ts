@@ -158,8 +158,18 @@ export async function GET(request: NextRequest, { params }: { params: { address:
         {
           error: "Configuration Error: Missing API Key",
           details: error instanceof Error ? error.message : "Unknown error",
-          instructions: "Please configure ETHERSCAN_API_KEY in your Vercel project environment variables",
+          instructions: [
+            "1. Go to https://vercel.com/[your-project]/settings/environment-variables",
+            "2. Add ETHERSCAN_API_KEY with your API key from https://etherscan.io/apis",
+            "3. (Optional) Add NEXT_PUBLIC_SUPABASE_URL and NEXT_PUBLIC_SUPABASE_ANON_KEY for caching",
+            "4. Redeploy your application",
+          ],
           vercelDocs: "https://vercel.com/docs/projects/environment-variables",
+          requiredVars: {
+            ETHERSCAN_API_KEY: !!process.env.ETHERSCAN_API_KEY,
+            NEXT_PUBLIC_SUPABASE_URL: !!process.env.NEXT_PUBLIC_SUPABASE_URL,
+            NEXT_PUBLIC_SUPABASE_ANON_KEY: !!process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY,
+          },
         },
         { status: 500 },
       )
