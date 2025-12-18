@@ -1,14 +1,12 @@
 /**
- * Environment Variable Validator & Fail-Safe Handler
- * Ensures all required variables are configured and provides graceful fallbacks
+ * Environment Variable Validator - SIMPLIFIED for Etherscan-only
+ * Etherscan V2 API is the only required data source
  */
 
 export class EnvironmentValidator {
-  private static missingVars: string[] = []
-
   /**
-   * Validate all required environment variables
-   * Returns object with status and missing variables
+   * Validate required environment variables
+   * Only ETHERSCAN_API_KEY is required for data fetching
    */
   static validateAll(): {
     isValid: boolean
@@ -16,58 +14,52 @@ export class EnvironmentValidator {
     hasEtherscan: boolean
     hasSupabase: boolean
   } {
-    this.missingVars = []
-
-    // Critical: At least one data source must be configured
     const hasEtherscan = !!process.env.ETHERSCAN_API_KEY
-    const hasAlchemy = !!process.env.ALCHEMY_API_KEY
-    const hasMoralis = !!process.env.MORALIS_API_KEY
 
-    if (!hasEtherscan && !hasAlchemy && !hasMoralis) {
-      this.missingVars.push("ETHERSCAN_API_KEY", "ALCHEMY_API_KEY", "MORALIS_API_KEY")
-      console.error("[v0] [EnvValidator] ❌ CRITICAL: No blockchain data API keys configured!")
+    if (!hasEtherscan) {
+      console.error("[v0] [EnvValidator] ❌ CRITICAL: ETHERSCAN_API_KEY is required!")
+      return {
+        isValid: false,
+        missing: ["ETHERSCAN_API_KEY"],
+        hasEtherscan: false,
+        hasSupabase: false,
+      }
     }
 
     // Supabase is optional but recommended for caching
-    const hasSupabase = !!(process.env.NEXT_PUBLIC_SUPABASE_URL && process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY)
+    const hasSupabase = !!(
+      process.env.NEXT_PUBLIC_SUPABASE_URL &&
+      process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY &&
+      process.env.NEXT_PUBLIC_SUPABASE_URL !== "" &&
+      process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY !== ""
+    )
 
     if (!hasSupabase) {
-      console.warn("[v0] [EnvValidator] ⚠️ Supabase not configured - caching disabled")
+      console.warn("[v0] [EnvValidator] ⚠️ Supabase not configured - caching disabled (optional)")
     }
 
-    const isValid = this.missingVars.length === 0 && (hasEtherscan || hasAlchemy || hasMoralis)
-
     console.log("[v0] [EnvValidator] Validation result:", {
-      isValid,
-      hasEtherscan,
-      hasAlchemy,
-      hasMoralis,
+      isValid: true,
+      hasEtherscan: true,
       hasSupabase,
-      missingCount: this.missingVars.length,
     })
 
     return {
-      isValid,
-      missing: this.missingVars,
-      hasEtherscan,
+      isValid: true,
+      missing: [],
+      hasEtherscan: true,
       hasSupabase,
     }
   }
 
   /**
-   * Get primary data source API key
-   * Falls back to available options
+   * Get the Etherscan API key (the only required data source)
    */
-  static getPrimaryDataSourceKey(): { source: string; key: string } | null {
-    if (process.env.ETHERSCAN_API_KEY) {
-      return { source: "etherscan", key: process.env.ETHERSCAN_API_KEY }
+  static getEtherscanKey(): string {
+    const key = process.env.ETHERSCAN_API_KEY
+    if (!key) {
+      throw new Error("ETHERSCAN_API_KEY must be configured in environment variables")
     }
-    if (process.env.ALCHEMY_API_KEY) {
-      return { source: "alchemy", key: process.env.ALCHEMY_API_KEY }
-    }
-    if (process.env.MORALIS_API_KEY) {
-      return { source: "moralis", key: process.env.MORALIS_API_KEY }
-    }
-    return null
+    return key
   }
 }

@@ -28,11 +28,15 @@ export function useWrappedData(address?: string, forceRefresh = false) {
           console.error("[v0] [Hook] API error (text response):", errorText, `Status: ${response.status}`)
 
           if (response.status === 500) {
-            errorMessage = "Server configuration issue - API keys may not be configured"
+            errorMessage = "Server error: Check that all API keys (ETHERSCAN_API_KEY) are configured in deployment"
           } else if (response.status === 429) {
             errorMessage = "Rate limit exceeded - try again in a moment"
           } else if (response.status === 400) {
-            errorMessage = "Invalid wallet address format"
+            errorMessage = "Invalid wallet address format - use 0x... address"
+          } else if (response.status === 504) {
+            errorMessage = "Gateway timeout - API service may be overloaded, try again"
+          } else if (response.status === 408) {
+            errorMessage = "Request timeout - API call took too long"
           } else {
             errorMessage = errorText || `HTTP ${response.status}: ${response.statusText}`
           }
@@ -54,8 +58,8 @@ export function useWrappedData(address?: string, forceRefresh = false) {
     },
     enabled: !!address,
     staleTime: 1000 * 60 * 5, // 5 minutes
-    retry: 2,
-    retryDelay: (attemptIndex) => Math.min(1000 * 2 ** attemptIndex, 30000),
+    retry: 1,
+    retryDelay: (attemptIndex) => Math.min(1000 * 2 ** attemptIndex, 5000),
     gcTime: 1000 * 60 * 10, // Keep 10 minutes in cache
   })
 }

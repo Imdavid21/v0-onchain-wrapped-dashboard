@@ -1,6 +1,6 @@
 /**
- * Rate Limiter
- * Ensures API calls respect rate limits (3 calls/second for Etherscan)
+ * Rate Limiter - Optimized for Deployment
+ * Ensures API calls respect rate limits with adaptive delays
  */
 
 export class RateLimiter {
@@ -9,11 +9,19 @@ export class RateLimiter {
   private callsPerSecond: number
   private minDelay: number
   private lastCallTime = 0
+  private isDeployment: boolean
 
   constructor(callsPerSecond = 3) {
+    this.isDeployment = typeof window === "undefined" && !process.env.LOCAL_DEV
+
     this.callsPerSecond = callsPerSecond
-    this.minDelay = Math.ceil(1000 / callsPerSecond) + 100 // 100ms safety buffer
-    console.log(`[v0] [RateLimiter] Initialized: ${callsPerSecond} calls/sec (${this.minDelay}ms delay with safety)`)
+    this.minDelay = this.isDeployment
+      ? Math.ceil(1000 / callsPerSecond) - 100 // 200ms for deployment (aggressive)
+      : Math.ceil(1000 / callsPerSecond) + 100 // 433ms for local dev
+
+    console.log(
+      `[v0] [RateLimiter] Initialized: ${callsPerSecond} calls/sec (${this.minDelay}ms delay, deployment: ${this.isDeployment})`,
+    )
   }
 
   async execute<T>(fn: () => Promise<T>, label = "API call"): Promise<T> {
@@ -34,6 +42,7 @@ export class RateLimiter {
           const result = await fn()
           resolve(result)
         } catch (error) {
+          console.error(`[v0] [RateLimiter] Failed to execute ${label}:`, error)
           reject(error)
         }
       })

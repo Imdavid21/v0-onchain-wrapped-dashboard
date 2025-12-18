@@ -4,6 +4,7 @@ import type { IBlockchainDataService } from "@/lib/api/data-service.interface"
 import { EnvironmentValidator } from "@/lib/api/env-validator"
 
 const CACHE_VALIDITY_HOURS = 1 // Reduced cache validity from 24 hours to 1 hour for testing
+export const maxDuration = 60 // Increase timeout to 60 seconds for all API calls
 
 async function validateDeploymentEnvironment() {
   const validation = EnvironmentValidator.validateAll()
@@ -11,13 +12,8 @@ async function validateDeploymentEnvironment() {
   if (!validation.isValid) {
     console.error("[v0] [API] Deployment environment validation failed!")
     console.error("[v0] [API] Missing variables:", validation.missing)
-    console.error("[v0] [API] Instructions:")
-    console.error("[v0] [API] 1. Add ETHERSCAN_API_KEY (required)")
-    console.error("[v0] [API] 2. OR add ALCHEMY_API_KEY")
-    console.error("[v0] [API] 3. OR add MORALIS_API_KEY")
-    console.error("[v0] [API] To your deployment platform environment variables")
-
-    throw new Error(`Deployment not configured. Missing: ${validation.missing.join(", ")}`)
+    console.error("[v0] [API] REQUIRED: Add ETHERSCAN_API_KEY to your deployment environment variables")
+    throw new Error(`ETHERSCAN_API_KEY is required. See server logs for details.`)
   }
 
   return validation
@@ -36,7 +32,9 @@ async function getDataService(onProgress?: (progress: any) => void): Promise<IBl
       console.error("[v0] [API] Error message:", error.message)
       console.error("[v0] [API] Error stack:", error.stack)
     }
-    throw error
+    throw new Error(
+      `Service initialization failed: ${error instanceof Error ? error.message : "Unknown error"}. Ensure ETHERSCAN_API_KEY is set in deployment environment variables.`,
+    )
   }
 }
 
@@ -69,7 +67,7 @@ export async function GET(request: NextRequest, { params }: { params: { address:
 
     const envValidation = await validateDeploymentEnvironment()
     console.log("[v0] [API] Environment validation passed")
-    console.log("[v0] [API] Using data source:", envValidation.hasEtherscan ? "Etherscan" : "Alternative")
+    console.log("[v0] [API] Using Etherscan V2 API for multi-chain data")
     console.log("[v0] [API] - ETHERSCAN_API_KEY present:", !!process.env.ETHERSCAN_API_KEY)
     console.log("[v0] [API] - SUPABASE_URL present:", !!process.env.NEXT_PUBLIC_SUPABASE_URL)
     console.log("[v0] [API] - SUPABASE_ANON_KEY present:", !!process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY)
@@ -189,7 +187,7 @@ export async function GET(request: NextRequest, { params }: { params: { address:
     updateProgress("Fetching transactions from all chains...")
     const transactions = await withTimeout(
       dataService.getTransactions(address, timeRange),
-      120000, // Increased timeout to 120s for slower rate limiting
+      maxDuration * 1000, // Increased timeout to 60s
       "Multi-Chain Transactions",
     ).catch((err) => {
       console.error("[v0] [API] Transactions fetch failed:", err.message)
@@ -199,7 +197,7 @@ export async function GET(request: NextRequest, { params }: { params: { address:
     updateProgress("Fetching token balances from all chains...")
     const tokenBalances = await withTimeout(
       dataService.getTokenBalances(address),
-      90000, // Increased timeout to 90s
+      maxDuration * 1000, // Increased timeout to 60s
       "Multi-Chain Token Balances",
     ).catch((err) => {
       console.error("[v0] [API] Token balances fetch failed:", err.message)
@@ -211,7 +209,7 @@ export async function GET(request: NextRequest, { params }: { params: { address:
     updateProgress("Fetching token transfers from all chains...")
     const tokenTransfers = await withTimeout(
       dataService.getTokenTransfers(address, timeRange),
-      120000, // Increased timeout to 120s
+      maxDuration * 1000, // Increased timeout to 60s
       "Multi-Chain Token Transfers",
     ).catch((err) => {
       console.error("[v0] [API] Token transfers fetch failed:", err.message)

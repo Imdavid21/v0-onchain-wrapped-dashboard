@@ -45,21 +45,24 @@ type ChainKey = keyof typeof CHAIN_CONFIGS
 export class MultiChainService implements IBlockchainDataService {
   private apiKey: string
   private chains: ChainKey[]
-  private rateLimiter: RateLimiter // 3 req/sec
+  private rateLimiter: RateLimiter
   private progressCallback?: (progress: { step: string; current: number; total: number; chain?: string }) => void
+  private initializationError: string | null = null
 
   constructor(chains?: ChainKey[], onProgress?: (progress: any) => void) {
     console.log("[v0] [MultiChain] Initializing Etherscan V2 unified data aggregation...")
 
     const etherscanApiKey = process.env.ETHERSCAN_API_KEY
     if (!etherscanApiKey) {
-      throw new Error("ETHERSCAN_API_KEY must be configured")
+      this.initializationError = "ETHERSCAN_API_KEY must be configured"
+      console.error(`[v0] [MultiChain] ${this.initializationError}`)
+      throw new Error(this.initializationError)
     }
 
     this.apiKey = etherscanApiKey
     this.chains = chains || ["ethereum", "base", "polygon", "arbitrum", "hyperevm"]
 
-    this.rateLimiter = new RateLimiter(3) // Etherscan V2: 3 req/sec
+    this.rateLimiter = new RateLimiter(3)
 
     this.progressCallback = onProgress
     console.log(`[v0] [MultiChain] Initialized for chains: ${this.chains.join(", ")}`)
@@ -78,6 +81,7 @@ export class MultiChainService implements IBlockchainDataService {
     params: Record<string, string> = {},
   ): Promise<any> {
     const config = CHAIN_CONFIGS[chainKey]
+    const FETCH_TIMEOUT = 15000 // 15 seconds per request
 
     return this.rateLimiter.execute(async () => {
       const url = new URL("https://api.etherscan.io/v2/api")
@@ -94,9 +98,15 @@ export class MultiChainService implements IBlockchainDataService {
       console.log(`[v0] [MultiChain] [${config.name}] ${endpoint} -> ${debugUrl}`)
 
       try {
+        const controller = new AbortController()
+        const timeoutId = setTimeout(() => controller.abort(), FETCH_TIMEOUT)
+
         const response = await fetch(url.toString(), {
           headers: { accept: "application/json" },
+          signal: controller.signal,
         })
+
+        clearTimeout(timeoutId)
 
         if (!response.ok) {
           console.error(`[v0] [MultiChain] [${config.name}] HTTP ${response.status}`)
@@ -126,8 +136,15 @@ export class MultiChainService implements IBlockchainDataService {
         console.log(`[v0] [MultiChain] [${config.name}] ✓ Fetched ${count} records`)
         return data
       } catch (error) {
-        const errorMessage = error instanceof Error ? error.message : String(error)
-        console.error(`[v0] [MultiChain] [${config.name}] Fetch failed: ${errorMessage}`)
+        if (error instanceof Error) {
+          if (error.name === "AbortError") {
+            console.error(`[v0] [MultiChain] [${config.name}] Request timeout after ${FETCH_TIMEOUT}ms`)
+          } else {
+            console.error(`[v0] [MultiChain] [${config.name}] Fetch failed: ${error.message}`)
+          }
+        } else {
+          console.error(`[v0] [MultiChain] [${config.name}] Fetch failed:`, error)
+        }
         return null
       }
     }, `${config.name} ${endpoint}`)
@@ -181,7 +198,7 @@ export class MultiChainService implements IBlockchainDataService {
             from: tx.from,
             to: tx.to || "",
             value: tx.value || "0",
-            valueUSD, // Add valueUSD field
+            valueUSD,
             timestamp: Number.parseInt(tx.timeStamp || tx.timestamp),
             blockNumber: Number.parseInt(tx.blockNumber || tx.block_number),
             gasUsed: tx.gasUsed || tx.gas_used || "0",
