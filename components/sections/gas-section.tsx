@@ -10,8 +10,8 @@ interface GasSectionProps {
 
 export function GasSection({ data }: GasSectionProps) {
   const gasStats = {
-    totalSpent: (Number(data.summary.totalGasSpentETH) / 1e18).toFixed(4),
-    averageGwei: (Number(data.transactions.averageGasPrice) / 1e9).toFixed(1),
+    totalSpent: (Number(data?.summary?.totalGasSpentETH || 0) / 1e18).toFixed(4),
+    averageGwei: (Number(data?.transactions?.averageGasPrice || 0) / 1e9).toFixed(1),
     savedAmount: "0.08",
     efficiency: "94%",
   }

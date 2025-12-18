@@ -58,7 +58,7 @@ export function PokemonCard({ data, address, isLoading }: PokemonCardProps) {
       8453: { name: "Base", logo: null, logoType: "svg" as const },
       137: { name: "Polygon", logo: "/images/polygon-logo-new.png", logoType: "image" as const },
       42161: { name: "Arbitrum", logo: "/images/arbitrum-logo.png", logoType: "image" as const },
-      999: { name: "HyperEVM", logo: "/images/hl-20symbol-dark.png", logoType: "image" as const },
+      999: { name: "HyperEVM", logo: "/images/hyperevm-logo.png", logoType: "image" as const },
     }
 
     const chainBreakdown = data?.summary?.chainBreakdown

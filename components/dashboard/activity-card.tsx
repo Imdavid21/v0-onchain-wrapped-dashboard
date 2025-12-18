@@ -9,7 +9,7 @@ interface ActivityCardProps {
 }
 
 export function ActivityCard({ data, isLoading }: ActivityCardProps) {
-  const txTypes = data.transactions?.transactionTypes
+  const txTypes = data?.transactions?.transactionTypes
 
   const activities = [
     { label: "TRANSFERS", value: txTypes?.transfers || 0, icon: ArrowUpRight },

@@ -11,13 +11,13 @@ interface ActivitySectionProps {
 
 export function ActivitySection({ data }: ActivitySectionProps) {
   const stats = {
-    totalTransactions: data.transactions.totalTransactions,
-    activeDays: data.summary.totalDaysActive,
+    totalTransactions: data?.transactions?.totalTransactions || 0,
+    activeDays: data?.summary?.totalDaysActive || 0,
     avgPerDay:
-      data.summary.totalDaysActive > 0
-        ? (data.transactions.totalTransactions / data.summary.totalDaysActive).toFixed(1)
+      (data?.summary?.totalDaysActive || 0) > 0
+        ? ((data?.transactions?.totalTransactions || 0) / data.summary.totalDaysActive).toFixed(1)
         : "0",
-    mostActiveDay: data.summary.mostActiveDayOfWeek,
+    mostActiveDay: data?.summary?.mostActiveDayOfWeek || "N/A",
   }
 
   return (
