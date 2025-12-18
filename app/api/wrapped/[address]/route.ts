@@ -280,6 +280,17 @@ export async function GET(request: NextRequest, { params }: { params: Promise<{ 
     )
     console.log("[v0] [API] Multi-chain analytics computed successfully")
 
+    const getSkillLevel = (score: number): string => {
+      if (score >= 80) return "LEGEND"
+      if (score >= 65) return "ELITE"
+      if (score >= 50) return "PRO"
+      if (score >= 35) return "ADVANCED"
+      if (score >= 20) return "ROOKIE"
+      return "BEGINNER"
+    }
+
+    const skillLevel = getSkillLevel(analyticsData.summary?.chainScore || 0)
+
     const supabase = await getSupabaseClient()
     if (supabase) {
       try {
@@ -306,7 +317,7 @@ export async function GET(request: NextRequest, { params }: { params: Promise<{ 
 
           // Score and Level
           chain_score: analyticsData.summary?.chainScore || 0,
-          skill_level: analyticsData.summary?.skillLevel || "BEGINNER",
+          skill_level: skillLevel,
 
           // Transaction Stats
           total_transactions: analyticsData.transactions?.totalTransactions || 0,
