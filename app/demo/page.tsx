@@ -5,7 +5,6 @@ import { SummaryCard } from "@/components/dashboard/summary-card"
 import { PortfolioCard } from "@/components/dashboard/portfolio-card"
 import { ActivityCard } from "@/components/dashboard/activity-card"
 import { NFTCard } from "@/components/dashboard/nft-card"
-import { TimelineCard } from "@/components/dashboard/timeline-card"
 import { HighlightsCard } from "@/components/dashboard/highlights-card"
 import { FooterCard } from "@/components/dashboard/footer-card"
 import { WrappedCard } from "@/components/wrapped-card"
@@ -345,7 +344,6 @@ export default function DemoPage() {
         <PortfolioCard data={DEMO_DATA} />
         <ActivityCard data={DEMO_DATA} />
         <NFTCard data={DEMO_DATA} />
-        <TimelineCard data={DEMO_DATA} />
         <HighlightsCard data={DEMO_DATA} />
         <FooterCard address={DEMO_DATA.walletAddress} data={DEMO_DATA} />
       </div>

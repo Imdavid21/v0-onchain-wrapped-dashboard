@@ -349,26 +349,28 @@ export function PokemonCard({ data, address, isLoading }: PokemonCardProps) {
   )
 
   return (
-    <div className="w-full flex justify-center px-4 md:px-0">
-      <div
-        data-pokemon-card
-        className="w-full max-w-[400px] [perspective:1000px] cursor-pointer scale-85 md:scale-100 origin-center"
-        onClick={() => setIsFlipped(!isFlipped)}
-      >
+    <div className="w-full overflow-x-auto">
+      <div className="min-w-[400px] w-full max-w-[400px] mx-auto">
         <div
-          data-card-container
-          className="relative w-full aspect-[2/3] transition-transform duration-700 ease-in-out [transform-style:preserve-3d]"
-          style={{
-            transform: isFlipped ? "rotateY(180deg)" : "rotateY(0deg)",
-          }}
+          data-pokemon-card
+          className="w-[400px] [perspective:1000px] cursor-pointer"
+          onClick={() => setIsFlipped(!isFlipped)}
         >
-          <CardWrapper isFront={true}>
-            <CardFront />
-          </CardWrapper>
+          <div
+            data-card-container
+            className="relative w-full aspect-[2/3] transition-transform duration-700 ease-in-out [transform-style:preserve-3d]"
+            style={{
+              transform: isFlipped ? "rotateY(180deg)" : "rotateY(0deg)",
+            }}
+          >
+            <CardWrapper isFront={true}>
+              <CardFront />
+            </CardWrapper>
 
-          <CardWrapper isFront={false}>
-            <CardBack />
-          </CardWrapper>
+            <CardWrapper isFront={false}>
+              <CardBack />
+            </CardWrapper>
+          </div>
         </div>
       </div>
     </div>

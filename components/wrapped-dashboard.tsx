@@ -3,7 +3,6 @@
 import { useAccount } from "wagmi"
 import { useWrappedData } from "@/lib/hooks/use-wrapped-data"
 import { SummaryCard } from "@/components/dashboard/summary-card"
-import { TimelineCard } from "@/components/dashboard/timeline-card"
 import { FooterCard } from "@/components/dashboard/footer-card"
 import { Button } from "@/components/ui/button"
 import { useEffect, useState } from "react"
@@ -261,7 +260,6 @@ export function WrappedDashboard({ manualAddress }: WrappedDashboardProps) {
           </div>
 
           <SummaryCard data={null} />
-          <TimelineCard data={null} />
           <FooterCard address={address} data={null} />
         </div>
       </div>
@@ -276,7 +274,6 @@ export function WrappedDashboard({ manualAddress }: WrappedDashboardProps) {
         </div>
 
         <SummaryCard data={wrappedData} />
-        <TimelineCard data={wrappedData} />
         <FooterCard address={address} data={wrappedData} />
       </div>
     </div>
