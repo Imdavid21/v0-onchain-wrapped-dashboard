@@ -3,6 +3,7 @@
 import { useAccount } from "wagmi"
 import { useWrappedData } from "@/lib/hooks/use-wrapped-data"
 import { SummaryCard } from "@/components/dashboard/summary-card"
+import { TimelineCard } from "@/components/dashboard/timeline-card"
 import { FooterCard } from "@/components/dashboard/footer-card"
 import { Button } from "@/components/ui/button"
 import { useEffect, useState } from "react"
@@ -174,9 +175,7 @@ export function WrappedDashboard({ manualAddress }: WrappedDashboardProps) {
 
   if (error && !wrappedData) {
     const errorMessage = error?.message || "FAILED TO FETCH WRAPPED DATA"
-    const isConfigError = errorMessage.includes("Configuration Error") || errorMessage.includes("ETHERSCAN_API_KEY")
-    const isNetworkError =
-      errorMessage.includes("fetch") || errorMessage.includes("network") || errorMessage.includes("timeout")
+    const isNetworkError = errorMessage.includes("fetch") || errorMessage.includes("network")
     const isServerError = errorMessage.includes("500") || errorMessage.includes("initialization")
 
     return (
@@ -188,78 +187,33 @@ export function WrappedDashboard({ manualAddress }: WrappedDashboardProps) {
 
           {/* Error message */}
           <div className="flex items-center justify-center p-4">
-            <div className="blueprint-card p-10 text-center space-y-6 max-w-xl animate-blueprint-fade">
+            <div className="blueprint-card p-10 text-center space-y-6 max-w-md animate-blueprint-fade">
               <div className="w-20 h-20 mx-auto border-4 border-foreground flex items-center justify-center bg-crosshatch opacity-20">
                 <span className="text-4xl font-bold">!</span>
               </div>
               <div className="space-y-3">
-                <p className="text-2xl font-bold uppercase tracking-wide">
-                  {isConfigError ? "⚙️ CONFIGURATION ERROR" : "DATA UNAVAILABLE"}
-                </p>
-                {isConfigError ? (
-                  <div className="space-y-4 text-left">
-                    <p className="text-sm font-mono uppercase tracking-wider opacity-90 bg-destructive/10 p-4 rounded-lg border border-destructive/20">
-                      Missing API Key: ETHERSCAN_API_KEY
-                    </p>
-                    <div className="text-xs font-mono space-y-2 text-muted-foreground">
-                      <p className="font-bold text-foreground">To fix this issue:</p>
-                      <ol className="list-decimal list-inside space-y-1 pl-2">
-                        <li>Go to your Vercel project dashboard</li>
-                        <li>Navigate to Settings → Environment Variables</li>
-                        <li>
-                          Add a new variable: <code className="bg-muted px-1 py-0.5 rounded">ETHERSCAN_API_KEY</code>
-                        </li>
-                        <li>
-                          Get your API key from{" "}
-                          <a
-                            href="https://etherscan.io/myapikey"
-                            target="_blank"
-                            rel="noopener noreferrer"
-                            className="text-primary hover:underline"
-                          >
-                            etherscan.io/myapikey
-                          </a>
-                        </li>
-                        <li>Redeploy your application</li>
-                      </ol>
-                    </div>
-                  </div>
-                ) : (
-                  <>
-                    <p className="text-sm font-mono uppercase tracking-wider opacity-70">{errorMessage}</p>
-                    {isServerError && (
-                      <p className="text-xs font-mono text-muted-foreground mt-2">
-                        Server configuration issue. Check environment variables and deployment logs.
-                      </p>
-                    )}
-                    {isNetworkError && (
-                      <p className="text-xs font-mono text-muted-foreground mt-2">
-                        Network error. Check your connection or try again later.
-                      </p>
-                    )}
-                  </>
+                <p className="text-2xl font-bold uppercase tracking-wide">DATA UNAVAILABLE</p>
+                <p className="text-sm font-mono uppercase tracking-wider opacity-70">{errorMessage}</p>
+                {isServerError && (
+                  <p className="text-xs font-mono text-muted-foreground mt-2">
+                    Server configuration issue. Check environment variables.
+                  </p>
+                )}
+                {isNetworkError && (
+                  <p className="text-xs font-mono text-muted-foreground mt-2">Network error. Check your connection.</p>
                 )}
               </div>
-              {!isConfigError && (
-                <Button
-                  onClick={() => refetch()}
-                  className="mt-6 border-2 border-foreground bg-foreground text-background hover:bg-background hover:text-foreground uppercase font-bold tracking-wider"
-                >
-                  RETRY CONNECTION
-                </Button>
-              )}
-              {isConfigError && (
-                <div className="text-xs font-mono text-muted-foreground mt-4 p-3 bg-muted/50 rounded-lg">
-                  <p>
-                    💡 <strong>Local development?</strong> Make sure your <code>.env.local</code> file contains
-                    ETHERSCAN_API_KEY
-                  </p>
-                </div>
-              )}
+              <Button
+                onClick={() => refetch()}
+                className="mt-6 border-2 border-foreground bg-foreground text-background hover:bg-background hover:text-foreground uppercase font-bold tracking-wider"
+              >
+                RETRY CONNECTION
+              </Button>
             </div>
           </div>
 
           <SummaryCard data={null} />
+          <TimelineCard data={null} />
           <FooterCard address={address} data={null} />
         </div>
       </div>
@@ -274,6 +228,7 @@ export function WrappedDashboard({ manualAddress }: WrappedDashboardProps) {
         </div>
 
         <SummaryCard data={wrappedData} />
+        <TimelineCard data={wrappedData} />
         <FooterCard address={address} data={wrappedData} />
       </div>
     </div>

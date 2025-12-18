@@ -1,30 +1,11 @@
 import { type NextRequest, NextResponse } from "next/server"
 import { MultiChainService } from "@/lib/api/multi-chain-service"
 import type { IBlockchainDataService } from "@/lib/api/data-service.interface"
-import type { WalletTransaction } from "@/types/onchain-wrapped"
 
 const CACHE_VALIDITY_HOURS = 24
 
 async function getDataService(onProgress?: (progress: any) => void): Promise<IBlockchainDataService> {
   console.log("[v0] [API] Initializing MultiChain data service for all supported networks")
-
-  const etherscanKey = process.env.ETHERSCAN_API_KEY
-
-  if (!etherscanKey || etherscanKey.trim() === "" || etherscanKey === "undefined") {
-    console.error("[v0] [API] CRITICAL: ETHERSCAN_API_KEY is not configured!")
-    console.error("[v0] [API] Current value:", etherscanKey ? `"${etherscanKey.substring(0, 5)}..."` : "undefined")
-    console.error(
-      "[v0] [API] All env vars:",
-      Object.keys(process.env)
-        .filter((k) => k.includes("API"))
-        .join(", "),
-    )
-    throw new Error(
-      "ETHERSCAN_API_KEY environment variable is required but not configured in your Vercel project. " +
-        "Please add it to your Vercel project environment variables at: " +
-        "https://vercel.com/[your-project]/settings/environment-variables",
-    )
-  }
 
   try {
     const service = new MultiChainService(["ethereum", "base", "polygon", "arbitrum", "hyperevm"], onProgress)
@@ -67,13 +48,9 @@ export async function GET(request: NextRequest, { params }: { params: { address:
   try {
     console.log("[v0] [API] ========== API REQUEST START ==========")
     console.log("[v0] [API] Environment check:")
-    console.log("[v0] [API] - NODE_ENV:", process.env.NODE_ENV)
-    console.log("[v0] [API] - VERCEL_ENV:", process.env.VERCEL_ENV)
     console.log("[v0] [API] - ETHERSCAN_API_KEY present:", !!process.env.ETHERSCAN_API_KEY)
-    console.log("[v0] [API] - ETHERSCAN_API_KEY length:", process.env.ETHERSCAN_API_KEY?.length || 0)
     console.log("[v0] [API] - SUPABASE_URL present:", !!process.env.NEXT_PUBLIC_SUPABASE_URL)
     console.log("[v0] [API] - SUPABASE_ANON_KEY present:", !!process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY)
-    console.log("[v0] [API] - CDP_CLIENT_API_KEY present:", !!process.env.CDP_CLIENT_API_KEY)
 
     const { address } = params
     const { searchParams } = new URL(request.url)
@@ -137,6 +114,7 @@ export async function GET(request: NextRequest, { params }: { params: { address:
     }
 
     console.log("[v0] [API] ========== INITIALIZING DATA SERVICE ==========")
+    console.log("[v0] [API] CDP_CLIENT_API_KEY present:", !!process.env.CDP_CLIENT_API_KEY)
 
     const timeRange = {
       startDate: new Date("2025-01-01T00:00:00Z"),
@@ -157,20 +135,8 @@ export async function GET(request: NextRequest, { params }: { params: { address:
       console.error("[v0] [API] Data service initialization failed:", error)
       return NextResponse.json(
         {
-          error: "Configuration Error: Missing API Key",
+          error: "Data service initialization failed",
           details: error instanceof Error ? error.message : "Unknown error",
-          instructions: [
-            "1. Go to https://vercel.com/[your-project]/settings/environment-variables",
-            "2. Add ETHERSCAN_API_KEY with your API key from https://etherscan.io/apis",
-            "3. (Optional) Add NEXT_PUBLIC_SUPABASE_URL and NEXT_PUBLIC_SUPABASE_ANON_KEY for caching",
-            "4. Redeploy your application",
-          ],
-          vercelDocs: "https://vercel.com/docs/projects/environment-variables",
-          requiredVars: {
-            ETHERSCAN_API_KEY: !!process.env.ETHERSCAN_API_KEY,
-            NEXT_PUBLIC_SUPABASE_URL: !!process.env.NEXT_PUBLIC_SUPABASE_URL,
-            NEXT_PUBLIC_SUPABASE_ANON_KEY: !!process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY,
-          },
         },
         { status: 500 },
       )
@@ -251,7 +217,7 @@ export async function GET(request: NextRequest, { params }: { params: { address:
 
     if (transactions.length > 0) {
       const chainDistribution: Record<string, number> = {}
-      transactions.forEach((tx: WalletTransaction) => {
+      transactions.forEach((tx) => {
         const chain = tx.chainName || "Unknown"
         chainDistribution[chain] = (chainDistribution[chain] || 0) + 1
       })
@@ -280,17 +246,6 @@ export async function GET(request: NextRequest, { params }: { params: { address:
     )
     console.log("[v0] [API] Multi-chain analytics computed successfully")
 
-    const getSkillLevel = (score: number): string => {
-      if (score >= 80) return "LEGEND"
-      if (score >= 65) return "ELITE"
-      if (score >= 50) return "PRO"
-      if (score >= 35) return "ADVANCED"
-      if (score >= 20) return "ROOKIE"
-      return "BEGINNER"
-    }
-
-    const skillLevel = getSkillLevel(analyticsData.summary?.chainScore || 0)
-
     const supabase = await getSupabaseClient()
     if (supabase) {
       try {
@@ -317,7 +272,7 @@ export async function GET(request: NextRequest, { params }: { params: { address:
 
           // Score and Level
           chain_score: analyticsData.summary?.chainScore || 0,
-          skill_level: skillLevel,
+          skill_level: analyticsData.summary?.skillLevel || "BEGINNER",
 
           // Transaction Stats
           total_transactions: analyticsData.transactions?.totalTransactions || 0,
@@ -326,40 +281,33 @@ export async function GET(request: NextRequest, { params }: { params: { address:
           largest_transaction_hash: analyticsData.transactions?.largestTransaction?.hash || null,
           first_transaction_date: analyticsData.summary?.firstTransactionDate?.toISOString() || null,
           last_transaction_date: analyticsData.summary?.lastTransactionDate?.toISOString() || null,
-          most_active_hour: 0, // Property doesn't exist in analytics data
-          most_active_day_of_week: analyticsData.summary?.mostActiveDayOfWeek || "Monday",
+          most_active_hour: analyticsData.transactions?.mostActiveHour || 0,
+          most_active_day_of_week: analyticsData.transactions?.mostActiveDayOfWeek || "Monday",
 
           // Activity Stats
           total_days_active: analyticsData.summary?.totalDaysActive || 0,
           longest_streak_days: analyticsData.summary?.longestStreakDays || 0,
           total_gas_spent_usd: analyticsData.summary?.totalGasSpentUSD || "0",
-          average_gas_price_gwei: analyticsData.transactions?.averageGasPrice
-            ? (Number.parseFloat(analyticsData.transactions.averageGasPrice) / 1e9).toFixed(2)
-            : "0",
+          average_gas_price_gwei: analyticsData.transactions?.averageGasPriceGwei || "0",
 
           // Token Stats
           unique_tokens_interacted: analyticsData.tokens?.uniqueTokensInteracted || 0,
-          top_token_name: analyticsData.tokens?.topTokensByVolume?.[0]?.name || null,
-          top_token_symbol: analyticsData.tokens?.topTokensByVolume?.[0]?.symbol || null,
-          top_token_value_usd: analyticsData.tokens?.topTokensByVolume?.[0]?.volumeUSD || "0",
-          total_token_transfers:
-            (analyticsData.tokens?.totalTokensReceived || 0) + (analyticsData.tokens?.totalTokensSent || 0),
+          top_token_name: analyticsData.tokens?.topTokens?.[0]?.name || null,
+          top_token_symbol: analyticsData.tokens?.topTokens?.[0]?.symbol || null,
+          top_token_value_usd: analyticsData.tokens?.topTokens?.[0]?.valueUSD || "0",
+          total_token_transfers: analyticsData.tokens?.totalTransfers || 0,
 
           // NFT Stats
-          unique_nfts_owned: analyticsData.nfts?.totalNFTsReceived || 0,
+          unique_nfts_owned: analyticsData.nfts?.uniqueNFTsOwned || 0,
           unique_collections_owned: analyticsData.nfts?.uniqueCollectionsOwned || 0,
-          total_nft_transfers:
-            (analyticsData.nfts?.totalNFTsMinted || 0) +
-            (analyticsData.nfts?.totalNFTsReceived || 0) +
-            (analyticsData.nfts?.totalNFTsSent || 0),
-          most_active_collection_name: analyticsData.nfts?.topCollections?.[0]?.name || null,
-          most_active_collection_transfers: analyticsData.nfts?.topCollections?.[0]?.itemCount || 0,
+          total_nft_transfers: analyticsData.nfts?.totalNFTTransfers || 0,
+          most_active_collection_name: analyticsData.nfts?.mostActiveCollection?.name || null,
+          most_active_collection_transfers: analyticsData.nfts?.mostActiveCollection?.transferCount || 0,
 
           // DeFi Stats
-          unique_protocols_used: analyticsData.defi?.totalProtocolsUsed || 0,
-          total_defi_interactions:
-            analyticsData.defi?.topProtocols?.reduce((sum, p) => sum + (p.interactionCount || 0), 0) || 0,
-          top_protocol_name: analyticsData.defi?.topProtocols?.[0]?.protocolName || null,
+          unique_protocols_used: analyticsData.defi?.uniqueProtocolsUsed || 0,
+          total_defi_interactions: analyticsData.defi?.totalDeFiInteractions || 0,
+          top_protocol_name: analyticsData.defi?.topProtocols?.[0]?.name || null,
           top_protocol_category: analyticsData.defi?.topProtocols?.[0]?.category || null,
           top_protocol_interactions: analyticsData.defi?.topProtocols?.[0]?.interactionCount || 0,
 
@@ -415,22 +363,12 @@ export async function GET(request: NextRequest, { params }: { params: { address:
     console.error("[v0] [API] Environment at error time:")
     console.error("[v0] [API] - ETHERSCAN_API_KEY present:", !!process.env.ETHERSCAN_API_KEY)
     console.error("[v0] [API] - NODE_ENV:", process.env.NODE_ENV)
-    console.error("[v0] [API] - VERCEL_ENV:", process.env.VERCEL_ENV)
     console.error("[v0] [API] ========== API REQUEST END (ERROR) ==========")
-
-    const isConfigError = error instanceof Error && error.message.includes("ETHERSCAN_API_KEY")
-
     return NextResponse.json(
       {
-        error: isConfigError ? "Configuration Error" : "Failed to fetch wrapped data",
+        error: "Failed to fetch wrapped data",
         details: error instanceof Error ? error.message : "Unknown error",
-        hint: isConfigError
-          ? "Add ETHERSCAN_API_KEY to your Vercel project environment variables"
-          : "Check server logs for detailed error information",
-        debugInfo: {
-          hasEtherscanKey: !!process.env.ETHERSCAN_API_KEY,
-          environment: process.env.VERCEL_ENV || process.env.NODE_ENV,
-        },
+        hint: "Check server logs for ETHERSCAN_API_KEY configuration",
       },
       { status: 500 },
     )

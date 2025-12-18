@@ -18,16 +18,7 @@ export function useWrappedData(address?: string) {
         let errorMessage = "Failed to fetch wrapped data"
         try {
           const errorData = await response.json()
-
-          // Check if this is a configuration error
-          if (errorData.error === "Configuration Error: Missing API Key" || errorData.error === "Configuration Error") {
-            errorMessage =
-              "⚙️ Configuration Error: ETHERSCAN_API_KEY is not set in your Vercel project. Please add it in your project's environment variables."
-            console.error("[v0] [Hook] Configuration error detected:", errorData)
-          } else {
-            errorMessage = errorData.details || errorData.error || errorMessage
-          }
-
+          errorMessage = errorData.error || errorData.details || errorMessage
           console.error("[v0] [Hook] API error:", errorMessage, errorData)
         } catch (e) {
           const errorText = await response.text()
