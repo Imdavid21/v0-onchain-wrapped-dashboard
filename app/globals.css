@@ -672,3 +672,108 @@ body:has(.hlw-root) {
   background: #000000;
   color: #eafbf7;
 }
+
+/* The card: a dark pane with a rim of light that travels round it. */
+@property --hlw-turn {
+  syntax: "<angle>";
+  inherits: false;
+  initial-value: 0deg;
+}
+.hlw-frame {
+  position: relative;
+  isolation: isolate;
+  border-radius: 28px;
+}
+.hlw-frame::before,
+.hlw-frame::after {
+  content: "";
+  position: absolute;
+  inset: -2px;
+  z-index: -1;
+  border-radius: 30px;
+  background: conic-gradient(
+    from var(--hlw-turn),
+    #50d2c1 0deg,
+    #97fce4 40deg,
+    #ffffff 70deg,
+    #97fce4 100deg,
+    #50d2c1 150deg,
+    #1b7f71 215deg,
+    #50d2c1 290deg,
+    #50d2c1 360deg
+  );
+  animation: hlw-turn 10s linear infinite;
+}
+.hlw-frame::after {
+  inset: -8px;
+  filter: blur(22px);
+  opacity: 0.8;
+}
+.hlw-pane {
+  border-radius: 28px;
+  background:
+    radial-gradient(120% 60% at 50% -10%, rgba(80, 210, 193, 0.14), rgba(0, 0, 0, 0) 60%),
+    linear-gradient(180deg, #0b1211 0%, #050807 32%, #030504 100%);
+  box-shadow: inset 0 0 40px rgba(0, 0, 0, 0.9);
+}
+.hlw-lit {
+  background: linear-gradient(90deg, #eafbf7, #97fce4 45%, #50d2c1);
+  -webkit-background-clip: text;
+  background-clip: text;
+  color: transparent;
+}
+.hlw-in {
+  animation: hlw-in 0.8s cubic-bezier(0.22, 1, 0.36, 1) both;
+  animation-delay: calc(var(--i, 0) * 90ms);
+}
+.hlw-grow {
+  transform-origin: bottom;
+  animation: hlw-grow 0.9s cubic-bezier(0.22, 1, 0.36, 1) both;
+  animation-delay: calc(240ms + var(--i, 0) * 90ms);
+}
+.hlw-pop {
+  animation: hlw-pop 0.5s cubic-bezier(0.22, 1, 0.36, 1) both;
+  animation-delay: calc(200ms + var(--i, 0) * 90ms);
+}
+.hlw-float {
+  animation: hlw-float 7s ease-in-out infinite;
+}
+@keyframes hlw-turn {
+  to {
+    --hlw-turn: 360deg;
+  }
+}
+@keyframes hlw-in {
+  from {
+    opacity: 0;
+    filter: blur(10px);
+    transform: translateY(10px);
+  }
+}
+@keyframes hlw-grow {
+  from {
+    transform: scaleY(0);
+    opacity: 0;
+  }
+}
+@keyframes hlw-pop {
+  from {
+    opacity: 0;
+    transform: scale(0.4);
+  }
+}
+@keyframes hlw-float {
+  50% {
+    transform: translateY(-8px) rotate(-1.5deg);
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .hlw-frame::before,
+  .hlw-frame::after,
+  .hlw-in,
+  .hlw-grow,
+  .hlw-pop,
+  .hlw-float {
+    animation: none;
+  }
+}

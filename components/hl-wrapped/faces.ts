@@ -8,6 +8,8 @@ import {
   dateOfDay,
   finishFor,
   formatMoney,
+  hourLabel,
+  traderType,
   shortAddress,
 } from "@/lib/hyperliquid/wrapped"
 
@@ -137,11 +139,6 @@ function footer(ctx: Ctx, fonts: FaceFonts, left: string, right: string) {
   ctx.textAlign = "left"
 }
 
-function hourLabel(hour: number): string {
-  const h = hour % 12 === 0 ? 12 : hour % 12
-  return `${h} ${hour < 12 ? "AM" : "PM"}`
-}
-
 function dayLabel(day: number): string {
   return dateOfDay(day).toLocaleDateString("en-US", { month: "long", day: "numeric", timeZone: "UTC" })
 }
@@ -168,6 +165,29 @@ function front(state: FrontState): Face {
       ctx.fillStyle = SOFT
       wrap(ctx, state.line, width).forEach((text, i) => ctx.fillText(text, M, 1226 + i * 68))
       footer(ctx, fonts, state.address ? shortAddress(state.address) : "", `Wrapped ${YEAR}`)
+    },
+  }
+}
+
+// The collectible side: the trader type, set large under the mark.
+function typeFront(name: string, address: string): Face {
+  return {
+    id: "front",
+    spoken: name,
+    draw(ctx, fonts) {
+      base(ctx)
+      halftoneMark(ctx, FACE_W / 2, 470, 1040, SOFT)
+      const width = FACE_W - M * 2
+      const words = name.split(" ")
+      const lines = [words.slice(0, 2).join(" "), words.slice(2).join(" ")].filter(Boolean)
+      const size = Math.min(...lines.map((line) => fitText(ctx, line, fonts.serif, 400, 190, width)))
+      ctx.font = `400 ${size}px ${fonts.serif}`
+      ctx.fillStyle = INK
+      lines.forEach((line, i) => ctx.fillText(line, M - size * 0.03, 1040 + i * size * 1.08))
+      ctx.font = `500 50px ${fonts.sans}`
+      ctx.fillStyle = SOFT
+      ctx.fillText("Your trader type", M, 1040 + lines.length * size * 1.08 + 10)
+      footer(ctx, fonts, shortAddress(address), `Wrapped ${YEAR}`)
     },
   }
 }
@@ -243,12 +263,7 @@ export function buildFaces(stats: WrappedStats): Face[] {
   }
 
   return [
-    front({
-      hero: formatMoney(stats.volume),
-      // A wallet with more fills than the API keeps cannot claim the whole year.
-      line: stats.truncated ? "traded in the fills the API still keeps." : `traded on Hyperliquid in ${YEAR}.`,
-      address: stats.address,
-    }),
+    typeFront(traderType(stats).name, stats.address),
     back,
   ]
 }

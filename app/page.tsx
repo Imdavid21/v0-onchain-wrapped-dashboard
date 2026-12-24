@@ -3,22 +3,22 @@ import type { Metadata } from "next"
 import { Inter, Libre_Caslon_Text } from "next/font/google"
 import { HlWrapped } from "@/components/hl-wrapped/hl-wrapped"
 
-const inter = Inter({ subsets: ["latin"], weight: ["500"] })
+const inter = Inter({ subsets: ["latin"], weight: ["400", "500", "600"] })
 const caslon = Libre_Caslon_Text({ subsets: ["latin"], weight: ["400"] })
 
 export const metadata: Metadata = {
   title: "Hyperliquid Wrapped 2026",
   description:
-    "Your 2026 on Hyperliquid, engraved on an interactive metal card. Paste a wallet to see volume, markets, profit and more from public fills.",
+    "Your 2026 on Hyperliquid, told scene by scene on one card. Paste a wallet to see volume, markets, hours, profit and your trader type from public fills.",
   openGraph: {
     title: "Hyperliquid Wrapped 2026",
-    description: "Your year on Hyperliquid, engraved on a metal card you can turn and tilt.",
+    description: "Your year on Hyperliquid, told scene by scene on one card.",
     type: "website",
   },
   twitter: {
     card: "summary",
     title: "Hyperliquid Wrapped 2026",
-    description: "Your year on Hyperliquid, engraved on a metal card you can turn and tilt.",
+    description: "Your year on Hyperliquid, told scene by scene on one card.",
   },
 }
 

@@ -26,6 +26,8 @@ interface MetalCardProps {
   fonts: FaceFonts
   /** Change this to send the card through one full turn that settles on its front. */
   mintKey?: string | number
+  /** Widest the card may be drawn, in css px. */
+  maxWidth?: number
 }
 
 const mod = (n: number, m: number) => ((n % m) + m) % m
@@ -75,7 +77,7 @@ function paintFlat(canvas: HTMLCanvasElement, face: HTMLCanvasElement, look: Pla
 }
 
 export const MetalCard = forwardRef<MetalCardHandle, MetalCardProps>(function MetalCard(
-  { faces, look, fonts, mintKey },
+  { faces, look, fonts, mintKey, maxWidth = 340 },
   ref,
 ) {
   const stageRef = useRef<HTMLDivElement>(null)
@@ -166,7 +168,7 @@ export const MetalCard = forwardRef<MetalCardHandle, MetalCardProps>(function Me
     const stage = stageRef.current
     if (!stage) return
     const fit = () => {
-      const w = Math.round(clamp(stage.clientWidth, 240, 340))
+      const w = Math.round(clamp(stage.clientWidth, 150, maxWidth))
       const next = { w, h: Math.round(w * 1.5) }
       sizeRef.current = next
       setSize((prev) => (prev.w === next.w ? prev : next))
@@ -175,7 +177,7 @@ export const MetalCard = forwardRef<MetalCardHandle, MetalCardProps>(function Me
     const observer = new ResizeObserver(fit)
     observer.observe(stage)
     return () => observer.disconnect()
-  }, [])
+  }, [maxWidth])
 
   // Renderer and the frame loop.
   useEffect(() => {
@@ -501,7 +503,7 @@ export const MetalCard = forwardRef<MetalCardHandle, MetalCardProps>(function Me
       </p>
 
       {faces.length > 1 && (
-        <div className="mt-9 flex items-center gap-1">
+        <div className="mt-4 flex items-center gap-1">
           {faces.map((face, i) => (
             <button
               key={face.id}
