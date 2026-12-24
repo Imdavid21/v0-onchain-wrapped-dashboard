@@ -2,11 +2,11 @@
 
 import { useCallback, useEffect, useMemo, useRef, useState } from "react"
 import { usePathname, useRouter, useSearchParams } from "next/navigation"
-import { type WrappedStats, WrappedError, YEAR, formatMoney, isAddress, loadWrapped, traderType } from "@/lib/hyperliquid/wrapped"
-import { Aurora } from "./aurora"
-import type { FaceFonts } from "./faces"
-import { Mark, Scene, addressChip, scenesFor } from "./story"
-import { summaryImage } from "./summary-image"
+import { type WrappedStats, WrappedError, YEAR, finishFor, formatMoney, isAddress, loadWrapped } from "@/lib/hyperliquid/wrapped"
+import { type FaceFonts, buildFaces } from "./faces"
+import { Mark } from "./market-card"
+import { MetalCard, type MetalCardHandle } from "./metal-card"
+import { LAST_SCENE, Ribbon } from "./ribbon"
 
 type Status =
   | { kind: "idle" }
@@ -14,12 +14,30 @@ type Status =
   | { kind: "ready"; stats: WrappedStats }
   | { kind: "error"; message: string }
 
-// The card is designed once at this size and scaled to fit the screen.
-const CARD_W = 500
-const CARD_H = 664
-
 const longDate = (time: number) =>
   new Date(time).toLocaleDateString("en-US", { month: "long", day: "numeric", timeZone: "UTC" })
+
+// Counts a figure in. The digits are tabular, so the number never shifts sideways.
+function useCount(target: number, ms = 1400): number {
+  const [value, setValue] = useState(target)
+  useEffect(() => {
+    if (window.matchMedia("(prefers-reduced-motion: reduce)").matches) return setValue(target)
+    let raf = 0
+    const start = performance.now()
+    const tick = (now: number) => {
+      const t = Math.min(1, (now - start) / ms)
+      setValue(target * (0.5 - 0.5 * Math.cos(Math.PI * Math.pow(t, 0.8))))
+      if (t < 1) raf = requestAnimationFrame(tick)
+    }
+    raf = requestAnimationFrame(tick)
+    return () => cancelAnimationFrame(raf)
+  }, [target, ms])
+  return value
+}
+
+function Figure({ value, format }: { value: number; format: (v: number) => string }) {
+  return <>{format(useCount(value))}</>
+}
 
 export function HlWrapped({ fonts }: { fonts: FaceFonts }) {
   const router = useRouter()
@@ -29,14 +47,15 @@ export function HlWrapped({ fonts }: { fonts: FaceFonts }) {
 
   const [input, setInput] = useState(queryAddress)
   const [status, setStatus] = useState<Status>({ kind: "idle" })
-  const [index, setIndex] = useState(0)
+  const [scene, setScene] = useState(0)
   const [note, setNote] = useState("")
-  const [fit, setFit] = useState({ scale: 1, wide: false })
-  const stageRef = useRef<HTMLDivElement>(null)
+  const [room, setRoom] = useState({ scale: 1, wide: true })
+  const rootRef = useRef<HTMLElement>(null)
+  const cardRef = useRef<MetalCardHandle>(null)
 
   // The address in the link is the source of truth, so a card can be shared.
   useEffect(() => {
-    setIndex(0)
+    setScene(0)
     if (!queryAddress) {
       setStatus({ kind: "idle" })
       return
@@ -61,33 +80,28 @@ export function HlWrapped({ fonts }: { fonts: FaceFonts }) {
     return () => controller.abort()
   }, [queryAddress])
 
-  // Scale the card to the room it has.
   useEffect(() => {
-    const stage = stageRef.current
-    if (!stage) return
+    const root = rootRef.current
+    if (!root) return
     const measure = () => {
-      const scale = Math.min(1.12, (stage.clientWidth - 24) / CARD_W, (stage.clientHeight - 56) / CARD_H)
-      setFit({ scale: Math.max(0.5, scale), wide: stage.clientWidth >= 1080 })
+      const wide = root.clientWidth >= 900
+      const scale = Math.min(root.clientWidth / (wide ? 1440 : 640), root.clientHeight / (wide ? 810 : 1050))
+      setRoom({ scale: Math.max(0.42, Math.min(1.2, scale)), wide })
     }
     measure()
     const observer = new ResizeObserver(measure)
-    observer.observe(stage)
+    observer.observe(root)
     return () => observer.disconnect()
   }, [])
 
   const stats = status.kind === "ready" ? status.stats : null
-  const scenes = useMemo(() => (stats ? scenesFor(stats) : []), [stats])
-  const type = useMemo(() => (stats ? traderType(stats) : null), [stats])
-  const scene = scenes[index]
-  const last = scenes.length - 1
-
-  const go = useCallback((delta: number) => setIndex((i) => Math.max(0, Math.min(scenes.length - 1, i + delta))), [scenes.length])
+  const loading = status.kind === "loading"
+  const go = useCallback((delta: number) => setScene((s) => Math.max(0, Math.min(LAST_SCENE, s + delta))), [])
 
   useEffect(() => {
     if (!stats) return
     const onKey = (e: KeyboardEvent) => {
-      const target = e.target as HTMLElement
-      if (target.closest("input, [role=button]")) return
+      if ((e.target as HTMLElement).closest("input, [role=button]")) return
       if (e.key === "ArrowRight") go(1)
       else if (e.key === "ArrowLeft") go(-1)
     }
@@ -105,188 +119,218 @@ export function HlWrapped({ fonts }: { fonts: FaceFonts }) {
     router.push(`${pathname}?address=${value.toLowerCase()}`)
   }
 
+  const flash = useCallback((text: string) => {
+    setNote(text)
+    window.setTimeout(() => setNote(""), 2600)
+  }, [])
+
+  const save = async () => {
+    const blob = await cardRef.current?.toBlob()
+    if (!blob) return flash("The card could not be saved on this browser.")
+    const url = URL.createObjectURL(blob)
+    const link = document.createElement("a")
+    link.href = url
+    link.download = `hyperliquid-wrapped-${YEAR}.png`
+    link.click()
+    URL.revokeObjectURL(url)
+    flash("Saved this side as an image.")
+  }
+
+  const copyLink = async () => {
+    try {
+      await navigator.clipboard.writeText(window.location.href)
+      flash("Link copied.")
+    } catch {
+      flash("Copy the address bar to share this card.")
+    }
+  }
+
+  const faces = useMemo(() => (stats ? buildFaces(stats) : null), [stats])
   const span = stats
     ? longDate(stats.from) === longDate(stats.to)
       ? `on ${longDate(stats.to)}`
       : `from ${longDate(stats.from)} to ${longDate(stats.to)}`
     : ""
 
-  const flash = useCallback((text: string) => {
-    setNote(text)
-    window.setTimeout(() => setNote(""), 2600)
-  }, [])
+  // One number and one line for each scene.
+  const scenes = useMemo(() => {
+    if (!stats) return []
+    const top = stats.markets[0]
+    return [
+      {
+        figure: <Figure value={stats.volume} format={(v) => formatMoney(v)} />,
+        line: stats.truncated ? "traded in the fills the API still keeps." : `traded on Hyperliquid in ${YEAR}.`,
+      },
+      {
+        figure: <Figure value={stats.trades} format={(v) => Math.round(v).toLocaleString("en-US")} />,
+        line: stats.trades === 1 ? "trade, settled onchain." : "trades, every one settled onchain.",
+      },
+      { figure: top?.name ?? "", line: stats.marketCount > 1 ? "was the market you traded most." : "was the one market you traded." },
+      {
+        figure: <Figure value={stats.realizedPnl} format={(v) => formatMoney(v, true)} />,
+        line: "realized after fees.",
+      },
+      { figure: null, line: `Your ${YEAR}, on one card.` },
+    ]
+  }, [stats])
+  const now = scenes[scene]
+  const onCard = Boolean(stats) && scene === LAST_SCENE
 
-  const actions = useMemo(
-    () => ({
-      note,
-      onShare() {
-        if (!stats || !type) return
-        const text = `My ${YEAR} on Hyperliquid: ${formatMoney(stats.volume)} traded across ${stats.trades.toLocaleString("en-US")} trades. I am ${type.name}.`
-        const url = `https://x.com/intent/post?text=${encodeURIComponent(text)}&url=${encodeURIComponent(window.location.href)}`
-        window.open(url, "_blank", "noopener,noreferrer")
-      },
-      async onSave(hidden: boolean) {
-        if (!stats || !type) return
-        const blob = await summaryImage(stats, type, fonts.sans, hidden)
-        if (!blob) return flash("The card could not be saved on this browser.")
-        const url = URL.createObjectURL(blob)
-        const link = document.createElement("a")
-        link.href = url
-        link.download = `hyperliquid-wrapped-${YEAR}.png`
-        link.click()
-        URL.revokeObjectURL(url)
-        flash("Saved your card as an image.")
-      },
-      async onCopy() {
-        try {
-          await navigator.clipboard.writeText(window.location.href)
-          flash("Link copied.")
-        } catch {
-          flash("Copy the address bar to share this card.")
-        }
-      },
-    }),
-    [stats, type, fonts.sans, note, flash],
-  )
-
-  const loading = status.kind === "loading"
-  const side = scene && fit.wide ? scene.side : "center"
-  const shift = side === "left" ? -270 : side === "right" ? 270 : 0
-  const arrow =
-    "flex h-10 w-10 items-center justify-center rounded-full border border-[#EAFBF7]/20 text-[#EAFBF7] transition-colors hover:border-[#97FCE4] hover:text-[#97FCE4] focus-visible:border-[#97FCE4] focus-visible:outline-none disabled:opacity-25 disabled:hover:border-[#EAFBF7]/20 disabled:hover:text-[#EAFBF7]"
+  const quiet =
+    "rounded-[10px] border border-[#EAFBF7]/20 px-4 py-2.5 text-[15px] text-[#EAFBF7] transition-colors hover:border-[#97FCE4] hover:text-[#97FCE4] focus-visible:border-[#97FCE4] focus-visible:outline-none disabled:opacity-30 disabled:hover:border-[#EAFBF7]/20 disabled:hover:text-[#EAFBF7]"
+  const figureSize = room.wide ? "clamp(84px, 10.4vw, 176px)" : "clamp(58px, 17vw, 96px)"
 
   return (
     <main
-      className="hlw-root relative flex h-[100svh] min-h-[560px] flex-col items-center overflow-hidden bg-black text-[#EAFBF7]"
-      style={{ fontFamily: fonts.sans }}
+      ref={rootRef}
+      className="hlw-root relative h-[100svh] min-h-[560px] overflow-hidden bg-black text-[#EAFBF7]"
+      style={{ fontFamily: fonts.sans, fontWeight: 500 }}
     >
-      <Aurora />
       <h1 className="sr-only">Hyperliquid Wrapped {YEAR}</h1>
 
-      <div ref={stageRef} className="relative flex min-h-0 w-full flex-1 items-center justify-center">
-        {scene && side !== "center" && (
+      {/* the world: the ribbon of cards, and the one card it becomes */}
+      <div
+        className="absolute inset-0"
+        style={{
+          // the cards fall away into the dark before they reach the words
+          maskImage: room.wide
+            ? "linear-gradient(to right, transparent 39%, black 53%)"
+            : "linear-gradient(to bottom, transparent 30%, black 40%)",
+          WebkitMaskImage: room.wide
+            ? "linear-gradient(to right, transparent 39%, black 53%)"
+            : "linear-gradient(to bottom, transparent 30%, black 40%)",
+        }}
+      >
+      <div className="absolute" style={room.wide ? { left: "34%", right: 0, top: 0, bottom: 0 } : { left: 0, right: 0, top: "36%", bottom: "8%" }}>
+        <Ribbon markets={stats ? stats.markets : null} scene={stats ? scene : 0} hurry={loading} scale={room.scale} />
+        {stats && faces && (
           <div
-            key={scene.id}
-            aria-hidden
-            className="absolute top-1/2 w-[420px] -translate-y-1/2"
-            style={{ left: `calc(50% + ${side === "left" ? 70 : -490}px)` }}
+            className="absolute left-1/2 top-1/2 transition-opacity duration-700"
+            style={{
+              width: 300 * room.scale,
+              transform: "translate(-50%, -50%)",
+              opacity: onCard ? 1 : 0,
+              transitionDelay: onCard ? "900ms" : "0ms",
+              pointerEvents: onCard ? "auto" : "none",
+              zIndex: 200000,
+            }}
           >
-            <p className="hlw-in text-[13px] uppercase tracking-[0.3em] text-[#EAFBF7]/80" style={{ ["--i" as string]: 3 }}>
-              {scene.label}
-            </p>
-            <p className="hlw-in mt-5 text-[50px] font-normal leading-[1.1] tracking-[-0.025em] text-white" style={{ ["--i" as string]: 5 }}>
-              {scene.caption[0]}
-              <br />
-              <span className="hlw-lit">{scene.caption[1]}</span>
-            </p>
+            <MetalCard ref={cardRef} faces={faces} look={finishFor(stats.volume)} fonts={fonts} maxWidth={Math.round(292 * room.scale)} mintKey={onCard ? "card" : "wait"} />
           </div>
         )}
-
-        <div
-          className="transition-transform duration-[900ms] ease-[cubic-bezier(0.22,1,0.36,1)]"
-          style={{ transform: `translateX(${shift}px)`, width: CARD_W * fit.scale, height: CARD_H * fit.scale }}
-        >
-          <div className="hlw-frame origin-top-left" style={{ width: CARD_W, height: CARD_H, transform: `scale(${fit.scale})` }}>
-            <div className="hlw-pane h-full w-full overflow-hidden">
-              {stats && scene && type ? (
-                <Scene key={scene.id} scene={scene} number={index + 1} stats={stats} type={type} fonts={fonts} span={span} actions={actions} />
-              ) : (
-                <div className="flex h-full flex-col px-8 pb-9 pt-7">
-                  <div className="flex items-center justify-between text-[13px]">
-                    <span className="text-[17px] tracking-[-0.01em] text-white">Hyperliquid</span>
-                    <span className="tracking-[0.08em] text-[#EAFBF7]/50">
-                      {loading ? addressChip(status.address) : String(YEAR)}
-                    </span>
-                  </div>
-                  <div className="hlw-float flex flex-1 items-center justify-center">
-                    <Mark size={300} glow />
-                  </div>
-                  <div className="flex flex-col items-center text-center">
-                    <p className="text-[34px] tracking-[-0.025em] text-white">
-                      Your {YEAR} <span className="hlw-lit">Wrapped</span>
-                    </p>
-                    <p className="mt-2 text-[14px] text-[#EAFBF7]/60">Every fill you made this year, counted.</p>
-                    <form onSubmit={submit} className="mt-6 flex w-full items-center gap-2">
-                      <label htmlFor="wallet" className="sr-only">
-                        Wallet address
-                      </label>
-                      <input
-                        id="wallet"
-                        value={input}
-                        onChange={(e) => setInput(e.target.value)}
-                        placeholder="0x wallet address"
-                        spellCheck={false}
-                        autoComplete="off"
-                        autoCapitalize="off"
-                        className="h-11 min-w-0 flex-1 rounded-[10px] border border-[#EAFBF7]/15 bg-black/40 px-4 text-[14px] text-[#EAFBF7] placeholder:text-[#EAFBF7]/35 focus:border-[#97FCE4] focus:outline-none"
-                      />
-                      <button
-                        type="submit"
-                        disabled={loading}
-                        className="h-11 shrink-0 rounded-[10px] bg-[#EAFBF7] px-5 text-[14px] font-medium text-black transition-colors hover:bg-white focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#97FCE4] disabled:opacity-70"
-                      >
-                        {loading
-                          ? status.count
-                            ? `Reading ${status.count.toLocaleString("en-US")} fills`
-                            : "Reading fills"
-                          : "Let's go →"}
-                      </button>
-                    </form>
-                    <p role="status" className="mt-3 min-h-5 text-[13px] text-[#97FCE4]">
-                      {status.kind === "error" ? status.message : ""}
-                    </p>
-                  </div>
-                </div>
-              )}
-            </div>
-          </div>
-        </div>
+      </div>
       </div>
 
-      <div className="relative z-10 flex h-[72px] w-full shrink-0 flex-col items-center justify-center gap-2 px-4">
-        {stats ? (
-          <nav aria-label="Scenes" className="flex items-center gap-2.5 sm:gap-4">
-            <button type="button" onClick={() => go(-1)} disabled={index === 0} aria-label="Previous scene" className={arrow}>
-              ←
-            </button>
-            <div className="flex items-center gap-1.5">
-              {scenes.map((s, i) => (
-                <button
-                  key={s.id}
-                  type="button"
-                  onClick={() => setIndex(i)}
-                  aria-label={`${s.label}, scene ${i + 1} of ${scenes.length}`}
-                  aria-current={i === index}
-                  className="group flex h-8 items-center outline-none"
-                >
-                  <span
-                    className={`block h-[3px] rounded-full transition-all duration-300 group-focus-visible:bg-white ${
-                      i === index ? "w-7 bg-[#97FCE4]" : "w-3 bg-[#EAFBF7]/30 group-hover:bg-[#EAFBF7]/60"
-                    }`}
-                  />
-                </button>
-              ))}
-            </div>
-            <button type="button" onClick={() => go(1)} disabled={index === last} aria-label="Next scene" className={arrow}>
-              →
-            </button>
-            <a href={pathname} className="ml-1 whitespace-nowrap text-[13px] text-[#EAFBF7]/70 underline-offset-4 hover:text-[#97FCE4] hover:underline">
-              Another wallet
-            </a>
-          </nav>
+      <div className="pointer-events-none absolute left-[6vw] top-[5svh] flex items-center gap-3 text-[17px] text-[#EAFBF7]">
+        <Mark width={34} color="#97FCE4" />
+        Wrapped {YEAR}
+      </div>
+
+      {/* the words: one number, one line */}
+      <div
+        className={`pointer-events-none absolute ${room.wide ? "left-[6vw] top-1/2 w-[40vw] -translate-y-1/2" : "left-[6vw] right-[6vw] top-[13svh]"}`}
+        style={{ zIndex: 300000 }}
+      >
+        {stats && now ? (
+          <div key={scene} aria-live="polite">
+            {now.figure !== null && (
+              <p
+                className="hlw-rise whitespace-nowrap font-light leading-[0.95] tracking-[-0.045em] text-white"
+                style={{ fontSize: figureSize, fontFeatureSettings: "'tnum'" }}
+              >
+                {now.figure}
+              </p>
+            )}
+            <p className={`hlw-rise text-[#EAFBF7] ${now.figure === null ? "text-[34px] font-light leading-tight tracking-[-0.02em] sm:text-[52px]" : "mt-4 text-[19px] sm:text-[23px]"}`} style={{ animationDelay: "120ms" }}>
+              {now.line}
+            </p>
+            {onCard && (
+              <div className="hlw-rise pointer-events-auto mt-7" style={{ animationDelay: "240ms" }}>
+                <div className="flex flex-wrap gap-2.5">
+                  <button type="button" onClick={save} className="rounded-[10px] bg-[#97FCE4] px-4 py-2.5 text-[15px] text-[#03211C] transition-opacity hover:opacity-90 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white">
+                    Save this side
+                  </button>
+                  <button type="button" onClick={copyLink} className={quiet}>
+                    Copy link
+                  </button>
+                  <a href={pathname} className={quiet}>
+                    Another wallet
+                  </a>
+                </div>
+                <p role="status" className="mt-3 min-h-6 text-[15px] text-[#97FCE4]">
+                  {note}
+                </p>
+              </div>
+            )}
+          </div>
+        ) : loading ? (
+          <div>
+            <p className="whitespace-nowrap font-light leading-[0.95] tracking-[-0.045em] text-white" style={{ fontSize: figureSize, fontFeatureSettings: "'tnum'" }}>
+              {status.count.toLocaleString("en-US")}
+            </p>
+            <p className="mt-4 text-[19px] text-[#EAFBF7] sm:text-[23px]">fills read from your wallet so far.</p>
+          </div>
         ) : (
-          <p className="max-w-xl text-center text-[12px] leading-relaxed text-[#EAFBF7]/55">
-            A community project, not an official Hyperliquid product. Figures come from the public Hyperliquid API. Last
-            year lives at{" "}
-            <a href="/2025" className="underline underline-offset-4 hover:text-[#97FCE4]">
-              Onchain Wrapped 2025
-            </a>
-            .
-          </p>
+          <div className="pointer-events-auto">
+            <p className="hlw-rise font-light leading-[1.02] tracking-[-0.04em] text-white" style={{ fontSize: room.wide ? "clamp(52px, 5.6vw, 92px)" : "clamp(38px, 10.5vw, 60px)" }}>
+              Your {YEAR} on Hyperliquid.
+            </p>
+            <form onSubmit={submit} className="hlw-rise mt-7 flex max-w-[460px] items-center gap-2" style={{ animationDelay: "120ms" }}>
+              <label htmlFor="wallet" className="sr-only">
+                Wallet address
+              </label>
+              <input
+                id="wallet"
+                value={input}
+                onChange={(e) => setInput(e.target.value)}
+                placeholder="0x wallet address"
+                spellCheck={false}
+                autoComplete="off"
+                autoCapitalize="off"
+                className="h-12 min-w-0 flex-1 rounded-[10px] border border-[#EAFBF7]/25 bg-black px-4 text-[15px] text-[#EAFBF7] placeholder:text-[#EAFBF7]/40 focus:border-[#97FCE4] focus:outline-none"
+              />
+              <button type="submit" className="h-12 shrink-0 rounded-[10px] bg-[#97FCE4] px-5 text-[15px] text-[#03211C] transition-opacity hover:opacity-90 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white">
+                Show my year
+              </button>
+            </form>
+            <p role="status" className="mt-3 min-h-6 text-[15px] text-[#97FCE4]">
+              {status.kind === "error" ? status.message : ""}
+            </p>
+          </div>
         )}
-        {stats?.truncated && (
-          <p className="text-center text-[12px] text-[#EAFBF7]/70">
-            This wallet trades more than the API keeps. The story covers fills {span}, {YEAR} only.
+      </div>
+
+      {/* the way through */}
+      <div className="absolute inset-x-[6vw] bottom-[3.5svh] flex items-end justify-between gap-6" style={{ zIndex: 300000 }}>
+        {stats ? (
+          <>
+            <nav aria-label="Scenes" className="flex items-center gap-3">
+              <button type="button" onClick={() => go(-1)} disabled={scene === 0} className={quiet}>
+                Back
+              </button>
+              <button type="button" onClick={() => go(1)} disabled={scene === LAST_SCENE} className={quiet}>
+                Next
+              </button>
+              <div className="ml-2 flex items-center gap-1.5">
+                {scenes.map((_, i) => (
+                  <button key={i} type="button" onClick={() => setScene(i)} aria-label={`Scene ${i + 1} of ${scenes.length}`} aria-current={i === scene} className="group flex h-8 items-center outline-none">
+                    <span className={`block w-[3px] rounded-full transition-all duration-300 group-focus-visible:bg-white ${i === scene ? "h-5 bg-[#97FCE4]" : "h-2.5 bg-[#EAFBF7]/35 group-hover:bg-[#EAFBF7]/70"}`} />
+                  </button>
+                ))}
+              </div>
+            </nav>
+            {stats.truncated && (
+              <p className="max-w-[300px] text-right text-[13px] leading-relaxed text-[#EAFBF7]/60">
+                Only your fills {span} are counted.
+              </p>
+            )}
+          </>
+        ) : (
+          <p className="text-[13px] text-[#EAFBF7]/55">
+            Not an official Hyperliquid product.{" "}
+            <a href="/2025" className="underline underline-offset-4 hover:text-[#97FCE4]">
+              Last year
+            </a>
           </p>
         )}
       </div>

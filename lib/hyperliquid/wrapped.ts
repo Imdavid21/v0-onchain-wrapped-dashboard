@@ -29,15 +29,8 @@ export interface MarketShare {
   volume: number
   share: number
   trades: number
-}
-
-export interface BestTrade {
-  market: string
-  pnl: number // closed profit on that fill, before its fee
-  time: number
-  side: "long" | "short"
-  price: number // price it closed at
-  move: number | null // price move captured, as a fraction of the entry
+  pnl: number // closed profit minus trading fees in this market
+  weekly: number[] // 53 entries, volume per week
 }
 
 export interface WrappedStats {
@@ -52,11 +45,6 @@ export interface WrappedStats {
   markets: MarketShare[] // sorted by volume
   marketCount: number
   monthlyVolume: number[] // 12 entries
-  weeklyVolume: number[] // 53 entries
-  monthlyPnl: number[] // 12 entries, after trading fees
-  bestTrade: BestTrade | null
-  greenestDays: { day: number; pnl: number }[] // up to five, best first
-  peakWindow: { start: number; share: number } // busiest six hours, viewer's local time
   weeklyTrades: number[] // 53 entries
   dailyTrades: number[] // one per day of the year
   dailyPnl: number[] // one per day of the year
@@ -189,12 +177,8 @@ export function computeStats(address: string, fills: Fill[], spot: Map<string, s
   const dailyPnl = new Array<number>(days).fill(0)
   const monthlyVolume = new Array<number>(12).fill(0)
   const weeklyTrades = new Array<number>(53).fill(0)
-  const weeklyVolume = new Array<number>(53).fill(0)
-  const monthlyPnl = new Array<number>(12).fill(0)
-  const marketTrades = new Map<string, number>()
-  let bestTrade: BestTrade | null = null
   const hourly = new Array<number>(24).fill(0)
-  const byMarket = new Map<string, number>()
+  const byMarket = new Map<string, { volume: number; trades: number; pnl: number; weekly: number[] }>()
 
   let volume = 0
   let closed = 0
@@ -216,27 +200,15 @@ export function computeStats(address: string, fills: Fill[], spot: Map<string, s
     dailyPnl[day] += pnl - fee
     monthlyVolume[date.getUTCMonth()] += notional
     weeklyTrades[Math.min(52, Math.floor(day / 7))] += 1
-    weeklyVolume[Math.min(52, Math.floor(day / 7))] += notional
-    monthlyPnl[date.getUTCMonth()] += pnl - fee
     hourly[date.getHours()] += 1
 
     const name = displayName(fill.coin, spot)
-    byMarket.set(name, (byMarket.get(name) ?? 0) + notional)
-    marketTrades.set(name, (marketTrades.get(name) ?? 0) + 1)
-
-    if (pnl > 0 && (!bestTrade || pnl > bestTrade.pnl) && (fill.dir === "Close Long" || fill.dir === "Close Short")) {
-      // what went in: the exit less the profit for a long, plus it for a short
-      const long = fill.dir === "Close Long"
-      const entry = long ? notional - pnl : notional + pnl
-      bestTrade = {
-        market: name,
-        pnl,
-        time: fill.time,
-        side: long ? "long" : "short",
-        price: Number(fill.px),
-        move: entry > 0 ? pnl / entry : null,
-      }
-    }
+    let market = byMarket.get(name)
+    if (!market) byMarket.set(name, (market = { volume: 0, trades: 0, pnl: 0, weekly: new Array<number>(53).fill(0) }))
+    market.volume += notional
+    market.trades += 1
+    market.pnl += pnl - fee
+    market.weekly[Math.min(52, Math.floor(day / 7))] += notional
 
     if (fill.dir === "Open Long" || fill.dir === "Short > Long") openLong += notional
     else if (fill.dir === "Open Short" || fill.dir === "Long > Short") openShort += notional
@@ -266,26 +238,11 @@ export function computeStats(address: string, fills: Fill[], spot: Map<string, s
   }
 
   const markets = [...byMarket.entries()]
-    .map(([name, v]) => ({ name, volume: v, share: volume > 0 ? v / volume : 0, trades: marketTrades.get(name) ?? 0 }))
+    .map(([name, m]) => ({ name, ...m, share: volume > 0 ? m.volume / volume : 0 }))
     .sort((a, b) => b.volume - a.volume)
 
   let busiestHour = 0
   for (let h = 1; h < 24; h++) if (hourly[h] > hourly[busiestHour]) busiestHour = h
-
-  const greenestDays = dailyPnl
-    .map((pnl, day) => ({ day, pnl }))
-    .filter((d) => d.pnl > 0)
-    .sort((a, b) => b.pnl - a.pnl)
-    .slice(0, 5)
-
-  // the six hours in a row that hold the most trades
-  let peakWindow = { start: 0, share: 0 }
-  for (let start = 0; start < 24; start++) {
-    let count = 0
-    for (let k = 0; k < 6; k++) count += hourly[(start + k) % 24]
-    const share = fills.length ? count / fills.length : 0
-    if (share > peakWindow.share) peakWindow = { start, share }
-  }
 
   const opened = openLong + openShort
   const first = fills[0]?.time ?? YEAR_START
@@ -303,11 +260,6 @@ export function computeStats(address: string, fills: Fill[], spot: Map<string, s
     markets,
     marketCount: markets.length,
     monthlyVolume,
-    weeklyVolume,
-    monthlyPnl,
-    bestTrade,
-    greenestDays,
-    peakWindow,
     weeklyTrades,
     dailyTrades,
     dailyPnl,
@@ -379,34 +331,4 @@ export function formatMoney(usd: number, signed = false): string {
   if (value >= 1e6) return `${sign}$${trim(value / 1e6, 2)}M`
   if (value >= 1e4) return `${sign}$${trim(value / 1e3, 1)}K`
   return `${sign}$${Math.round(value).toLocaleString("en-US")}`
-}
-
-// ---------------------------------------------------------------------------
-// Trader type: a name read straight off two real figures, when the wallet is
-// busiest and which way it leans when it opens.
-
-export interface TraderType {
-  name: string
-  reason: string
-}
-
-export function hourLabel(hour: number): string {
-  const h = hour % 12 === 0 ? 12 : hour % 12
-  return `${h} ${hour % 24 < 12 ? "AM" : "PM"}`
-}
-
-export function traderType(stats: WrappedStats): TraderType {
-  const mid = (stats.peakWindow.start + 3) % 24
-  const time = mid < 6 ? "Midnight" : mid < 12 ? "Morning" : mid < 18 ? "Afternoon" : "Evening"
-  const window = `${Math.round(stats.peakWindow.share * 100)}% of your trades landed between ${hourLabel(stats.peakWindow.start)} and ${hourLabel((stats.peakWindow.start + 6) % 24)}`
-  if (stats.longShare === null) {
-    return { name: `The ${time} Collector`, reason: `${window}, all of it spot.` }
-  }
-  const long = stats.longShare
-  const style = long >= 0.65 ? "Bull" : long <= 0.35 ? "Bear" : "Switch"
-  const lean =
-    style === "Switch"
-      ? `you opened long ${Math.round(long * 100)}% of the time`
-      : `${Math.round((style === "Bull" ? long : 1 - long) * 100)}% of what you opened was ${style === "Bull" ? "long" : "short"}`
-  return { name: `The ${time} ${style}`, reason: `${window}, and ${lean}.` }
 }
