@@ -213,6 +213,18 @@ export function Ribbon({ markets, scene, hurry, scale }: RibbonProps) {
   return (
     <div ref={stageRef} aria-hidden className="absolute inset-0 touch-pan-y select-none">
       <div className="absolute left-1/2 top-1/2 h-0 w-0" style={{ transform: `scale(${scale})` }}>
+        {/* the one light in the world: it sits behind the cards, so they stand in front of it as dark glass */}
+        <div
+          className="hlw-light absolute"
+          style={{
+            width: 1500,
+            height: 1100,
+            left: -750,
+            top: -550,
+            background:
+              "radial-gradient(closest-side, rgba(151,252,228,0.30) 0%, rgba(80,210,193,0.17) 26%, rgba(22,96,86,0.10) 52%, rgba(3,33,28,0) 100%)",
+          }}
+        />
         <div style={{ perspective: P, perspectiveOrigin: "0 0" }}>
           {Array.from({ length: count }, (_, i) => (
             <div

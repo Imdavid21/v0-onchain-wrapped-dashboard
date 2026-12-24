@@ -19,32 +19,32 @@ export function Mark({ width, color }: { width: number; color: string }) {
 
 interface Look {
   bg: string
-  fg: string
-  sub: string
-  acc: string
-  line: string
-  dark: boolean
+  rim: number // how brightly the edge catches the light
 }
 
-const INK = "rgba(255,255,255,0.94)"
-const DEEP = "#03211C"
+// Dark glass in three tints. The light comes from the rim and from behind, never from the fill.
+const INK = "rgba(255,255,255,0.95)"
+const SUB = "rgba(234,251,247,0.56)"
+const MINT = "#97FCE4"
 const LOOKS: Look[] = [
-  { bg: "linear-gradient(158deg, #0D4239 0%, #03211C 58%, #021813 100%)", fg: INK, sub: "rgba(255,255,255,0.58)", acc: "#97FCE4", line: "rgba(151,252,228,0.28)", dark: true },
-  { bg: "linear-gradient(158deg, #C4FFF1 0%, #97FCE4 55%, #84EED6 100%)", fg: DEEP, sub: "rgba(3,33,28,0.62)", acc: DEEP, line: "rgba(3,33,28,0.14)", dark: false },
-  { bg: "linear-gradient(158deg, #121B1C 0%, #070B0C 60%, #040607 100%)", fg: INK, sub: "rgba(255,255,255,0.55)", acc: "#97FCE4", line: "rgba(151,252,228,0.42)", dark: true },
-  { bg: "linear-gradient(158deg, #7AE7D8 0%, #50D2C1 55%, #44C2B1 100%)", fg: DEEP, sub: "rgba(3,33,28,0.62)", acc: DEEP, line: "rgba(3,33,28,0.14)", dark: false },
-  { bg: "linear-gradient(158deg, #FFFFFF 0%, #F2FFFB 55%, #E2FBF4 100%)", fg: DEEP, sub: "rgba(3,33,28,0.58)", acc: "#1E8F7F", line: "rgba(3,33,28,0.12)", dark: false },
+  { bg: "linear-gradient(160deg, #0E2A26 0%, #06130F 52%, #020706 100%)", rim: 1 },
+  { bg: "linear-gradient(160deg, #101616 0%, #070A0A 55%, #020303 100%)", rim: 0.7 },
+  { bg: "linear-gradient(160deg, #0A1F1E 0%, #050D0D 55%, #020505 100%)", rim: 0.85 },
 ]
 
-function Shell({ look, children }: { look: Look; children: React.ReactNode }) {
+function Shell({ look, lead, children }: { look: Look; lead?: boolean; children: React.ReactNode }) {
+  const k = look.rim * (lead ? 1.25 : 1)
+  // the rim is a 1px border whose bright side swings round as the card turns
+  const rim = `linear-gradient(calc(100deg + var(--sheen, 0.5) * 160deg), rgba(214,255,246,${0.95 * k}) 0%, rgba(151,252,228,${0.34 * k}) 18%, rgba(151,252,228,0.05) 46%, rgba(151,252,228,0.05) 62%, rgba(151,252,228,${0.5 * k}) 100%)`
   return (
     <div
       className="absolute inset-0 overflow-hidden"
       style={{
-        borderRadius: 14,
-        background: look.bg,
+        borderRadius: 16,
+        border: "1px solid transparent",
+        background: `radial-gradient(130% 62% at 50% -12%, rgba(151,252,228,${lead ? 0.26 : 0.15}), rgba(151,252,228,0) 62%) padding-box, ${look.bg} padding-box, ${rim} border-box`,
         fontFeatureSettings: "'tnum'",
-        boxShadow: `0 0 0 1px ${look.line} inset, 0 1px 0 0 rgba(255,255,255,${look.dark ? 0.16 : 0.6}) inset`,
+        boxShadow: `0 0 0 1px rgba(0,0,0,0.6), 0 0 26px rgba(151,252,228,${lead ? 0.22 : 0.1}), 0 0 84px rgba(80,210,193,${lead ? 0.2 : 0.08}), 0 1px 0 0 rgba(255,255,255,0.14) inset`,
       }}
     >
       {children}
@@ -52,7 +52,8 @@ function Shell({ look, children }: { look: Look; children: React.ReactNode }) {
       <div
         className="absolute inset-0"
         style={{
-          background: `linear-gradient(112deg, rgba(255,255,255,0) calc(var(--sheen, 0.5) * 160% - 45%), rgba(255,255,255,${look.dark ? 0.16 : 0.32}) calc(var(--sheen, 0.5) * 160% - 25%), rgba(255,255,255,0) calc(var(--sheen, 0.5) * 160% - 5%))`,
+          background:
+            "linear-gradient(112deg, rgba(255,255,255,0) calc(var(--sheen, 0.5) * 160% - 45%), rgba(190,255,240,0.13) calc(var(--sheen, 0.5) * 160% - 25%), rgba(255,255,255,0) calc(var(--sheen, 0.5) * 160% - 5%))",
         }}
       />
     </div>
@@ -61,11 +62,11 @@ function Shell({ look, children }: { look: Look; children: React.ReactNode }) {
 
 /** The back of every card, and the whole card before a wallet is read: the mark alone. */
 export function CardBack({ index }: { index: number }) {
-  const look = LOOKS[(index + 2) % LOOKS.length]
+  const look = LOOKS[(index + 1) % LOOKS.length]
   return (
     <Shell look={look}>
-      <div className="flex h-full items-center justify-center">
-        <Mark width={84} color={look.acc} />
+      <div className="flex h-full items-center justify-center" style={{ filter: "drop-shadow(0 0 14px rgba(151,252,228,0.45))" }}>
+        <Mark width={78} color={MINT} />
       </div>
     </Shell>
   )
@@ -73,6 +74,7 @@ export function CardBack({ index }: { index: number }) {
 
 export function CardFront({ market, index }: { market: MarketShare; index: number }) {
   const look = LOOKS[index % LOOKS.length]
+  const lead = index === 0
   // this market's volume, week by week, from the first week it was traded
   const first = Math.max(0, market.weekly.findIndex((v) => v > 0))
   let last = market.weekly.length - 1
@@ -80,35 +82,37 @@ export function CardFront({ market, index }: { market: MarketShare; index: numbe
   const series = market.weekly.slice(first, last + 1)
   const hi = Math.max(...series, 1e-9)
   const points = (series.length > 1 ? series : [series[0] ?? 0, series[0] ?? 0]).map(
-    (v, j, all) => [(j / (all.length - 1)) * 142, 38 - (v / hi) * 34] as const,
+    (v, j, all) => [(j / (all.length - 1)) * 140, 38 - (v / hi) * 34] as const,
   )
   const line = points.map(([x, y], j) => `${j ? "L" : "M"}${x.toFixed(1)} ${y.toFixed(1)}`).join(" ")
+  const end = points[points.length - 1]
   const size = market.name.length <= 4 ? 40 : market.name.length <= 6 ? 31 : market.name.length <= 8 ? 24 : 18
   const id = `hlw-area-${index}`
   return (
-    <Shell look={look}>
+    <Shell look={look} lead={lead}>
       <div className="absolute left-[14px] top-[14px]">
-        <Mark width={21} color={look.acc} />
+        <Mark width={21} color={MINT} />
       </div>
-      <div className="absolute left-[14px] right-[10px] top-[44px] truncate font-bold leading-none" style={{ fontSize: size, letterSpacing: "-0.03em", color: look.fg, lineHeight: "44px" }}>
+      <div className="absolute left-[14px] right-[10px] top-[44px] truncate font-semibold" style={{ fontSize: size, letterSpacing: "-0.03em", color: INK, lineHeight: "44px" }}>
         {market.name}
       </div>
-      <div className="absolute left-[14px] top-[92px] text-[11.5px] font-medium" style={{ color: look.sub }}>
+      <div className="absolute left-[14px] top-[92px] text-[11.5px] font-medium" style={{ color: SUB }}>
         {market.trades.toLocaleString("en-US")} {market.trades === 1 ? "trade" : "trades"}
       </div>
-      <svg width={142} height={46} className="absolute left-[14px] top-[120px] overflow-visible" aria-hidden>
+      <svg width={140} height={46} className="absolute left-[14px] top-[120px] overflow-visible" aria-hidden style={{ filter: "drop-shadow(0 0 5px rgba(151,252,228,0.55))" }}>
         <defs>
           <linearGradient id={id} x1="0" y1="0" x2="0" y2="1">
-            <stop offset="0" stopColor={look.acc} stopOpacity={0.28} />
-            <stop offset="1" stopColor={look.acc} stopOpacity={0} />
+            <stop offset="0" stopColor={MINT} stopOpacity={0.22} />
+            <stop offset="1" stopColor={MINT} stopOpacity={0} />
           </linearGradient>
         </defs>
-        <path d={`${line} L142 46 L0 46 Z`} fill={`url(#${id})`} />
-        <path d={line} fill="none" stroke={look.acc} strokeWidth={1.7} strokeLinejoin="round" strokeLinecap="round" />
+        <path d={`${line} L140 46 L0 46 Z`} fill={`url(#${id})`} />
+        <path d={line} fill="none" stroke={MINT} strokeWidth={1.5} strokeLinejoin="round" strokeLinecap="round" />
+        <circle cx={end[0]} cy={end[1]} r={2.6} fill="#EAFBF7" />
       </svg>
-      <div className="absolute bottom-[14px] left-[14px] right-[14px] flex items-baseline justify-between" style={{ color: look.fg }}>
+      <div className="absolute bottom-[14px] left-[14px] right-[14px] flex items-baseline justify-between" style={{ color: INK }}>
         <span className="text-[12.5px] font-semibold">{formatMoney(market.volume)}</span>
-        <span className="text-[10.5px] font-medium" style={{ color: look.sub }}>
+        <span className="text-[10.5px] font-medium" style={{ color: market.pnl > 0 ? MINT : SUB }}>
           {formatMoney(market.pnl, true)}
         </span>
       </div>

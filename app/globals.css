@@ -688,3 +688,19 @@ body:has(.hlw-root) {
     animation: none;
   }
 }
+
+/* the light behind the ribbon breathes slowly */
+.hlw-light {
+  animation: hlw-breathe 9s ease-in-out infinite;
+}
+@keyframes hlw-breathe {
+  50% {
+    opacity: 0.72;
+    transform: scale(1.06);
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .hlw-light {
+    animation: none;
+  }
+}
