@@ -666,3 +666,9 @@ body {
     opacity: 0.2 !important;
   }
 }
+
+/* Hyperliquid Wrapped 2026 sits on pure black, edge to edge. */
+body:has(.hlw-root) {
+  background: #000000;
+  color: #eafbf7;
+}

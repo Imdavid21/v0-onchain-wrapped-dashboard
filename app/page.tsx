@@ -1,29 +1,32 @@
-"use client"
+import { Suspense } from "react"
+import type { Metadata } from "next"
+import { Inter, Libre_Caslon_Text } from "next/font/google"
+import { HlWrapped } from "@/components/hl-wrapped/hl-wrapped"
 
-import { Suspense, useState } from "react"
-import { useSearchParams } from "next/navigation"
-import { WalletConnect } from "@/components/wallet-connect"
-import { WrappedDashboard } from "@/components/wrapped-dashboard"
+const inter = Inter({ subsets: ["latin"], weight: ["500"] })
+const caslon = Libre_Caslon_Text({ subsets: ["latin"], weight: ["400"] })
 
-function HomePageContent() {
-  const [manualAddress, setManualAddress] = useState<string>()
-  const searchParams = useSearchParams()
-
-  const forceRefresh = searchParams.get("refresh") === "true"
-
-  return (
-    <main className="min-h-screen">
-      <WalletConnect onManualAddress={setManualAddress}>
-        <WrappedDashboard manualAddress={manualAddress} forceRefresh={forceRefresh} />
-      </WalletConnect>
-    </main>
-  )
+export const metadata: Metadata = {
+  title: "Hyperliquid Wrapped 2026",
+  description:
+    "Your 2026 on Hyperliquid, engraved on an interactive metal card. Paste a wallet to see volume, markets, profit and more from public fills.",
+  openGraph: {
+    title: "Hyperliquid Wrapped 2026",
+    description: "Your year on Hyperliquid, engraved on a metal card you can turn and tilt.",
+    type: "website",
+  },
+  twitter: {
+    card: "summary",
+    title: "Hyperliquid Wrapped 2026",
+    description: "Your year on Hyperliquid, engraved on a metal card you can turn and tilt.",
+  },
 }
 
 export default function HomePage() {
+  const fonts = { sans: inter.style.fontFamily, serif: caslon.style.fontFamily }
   return (
-    <Suspense fallback={<div className="flex items-center justify-center min-h-screen">Loading...</div>}>
-      <HomePageContent />
+    <Suspense fallback={<div className="min-h-screen bg-black" />}>
+      <HlWrapped fonts={fonts} />
     </Suspense>
   )
 }
