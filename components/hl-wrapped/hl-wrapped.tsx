@@ -210,7 +210,7 @@ export function HlWrapped({ fonts }: { fonts: FaceFonts }) {
               width: 300 * room.scale,
               transform: "translate(-50%, -50%)",
               opacity: onCard ? 1 : 0,
-              transitionDelay: onCard ? "900ms" : "0ms",
+              transitionDelay: onCard ? "450ms" : "0ms",
               pointerEvents: onCard ? "auto" : "none",
               zIndex: 200000,
             }}

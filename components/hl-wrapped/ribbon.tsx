@@ -169,7 +169,7 @@ export function Ribbon({ markets, scene, hurry, scale }: RibbonProps) {
         let turn = mix(wrap(th), -slot * 2.2, unwind)
         let lean = mix(7, 0, unwind)
 
-        // the deck: every card tucks in behind the largest market as a squared stack
+        // the deck: every card tucks into one stack, which then fades so the kept card stands alone
         const depth = Math.min(i, 7)
         x = mix(x, depth * 9 * fan, gather)
         y = mix(y, -depth * 7 * fan, gather)
@@ -192,7 +192,7 @@ export function Ribbon({ markets, scene, hurry, scale }: RibbonProps) {
         el.style.visibility = "visible"
         el.style.transform = m.toString()
         el.style.zIndex = String(Math.round(100000 - dist * 10))
-        el.style.opacity = String(mix(1, far, unwind) * mix(1, kept * (1 - 0.72 * fan), gather))
+        el.style.opacity = String(mix(1, far, unwind) * mix(1, kept * (1 - fan), gather))
         el.style.filter = blur > 0.6 ? `blur(${(Math.round(blur * 2) / 2).toFixed(1)}px)` : ""
         el.style.setProperty("--sheen", (0.5 + m.m31 * 0.9).toFixed(3))
         const front = el.firstElementChild as HTMLElement
