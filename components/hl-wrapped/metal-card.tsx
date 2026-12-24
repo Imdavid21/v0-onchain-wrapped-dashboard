@@ -6,8 +6,7 @@ import { type PlateLook, type PlateRenderer, createPlateRenderer } from "./metal
 
 // One clear metal plate with a front and a back. Drag or flick to turn it over,
 // tap to flip it, tilt it with the pointer (or the phone) to move the light.
-// The plate is see-through, so whatever stands behind it on the page shows
-// through the body, and each side shows faintly, mirrored, through the other.
+// The plate is solid: brushed or polished metal, etched and inlaid.
 
 const RADIUS = 22
 const TILT = 11 // degrees at the edge of the card

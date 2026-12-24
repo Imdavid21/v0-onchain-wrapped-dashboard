@@ -322,15 +322,15 @@ export interface Finish {
   etch: string // colour of the frosted floor where the metal is engraved
   roughness: number
   brush: number
-  clear: number // how solid the see-through body is, 0..1
+  clear: number // 1: the plate is solid
   floor: number // volume needed, in dollars
 }
 
 export const FINISHES: Finish[] = [
-  { id: "graphite", name: "Graphite", tint: "#596164", ink: "#EAFBF7", inkSoft: "#97FCE4", etch: "#C4CFD2", roughness: 0.42, brush: 1, clear: 0.20, floor: 0 },
-  { id: "deepgreen", name: "Deep green", tint: "#0E5A4C", ink: "#EAFBF7", inkSoft: "#97FCE4", etch: "#50D2C1", roughness: 0.34, brush: 0.9, clear: 0.30, floor: 100_000 },
-  { id: "obsidian", name: "Obsidian", tint: "#3A4447", ink: "#EAFBF7", inkSoft: "#97FCE4", etch: "#AEBABD", roughness: 0.12, brush: 0.15, clear: 0.38, floor: 1_000_000 },
-  { id: "mint", name: "Mint", tint: "#8DEBD4", ink: "#EAFBF7", inkSoft: "#97FCE4", etch: "#8DEBD4", roughness: 0.24, brush: 0.6, clear: 0.26, floor: 10_000_000 },
+  { id: "graphite", name: "Graphite", tint: "#3B4245", ink: "#EAFBF7", inkSoft: "#97FCE4", etch: "#9AA6A9", roughness: 0.40, brush: 1, clear: 1, floor: 0 },
+  { id: "deepgreen", name: "Deep green", tint: "#0C4A3F", ink: "#EAFBF7", inkSoft: "#97FCE4", etch: "#3FB5A4", roughness: 0.30, brush: 0.8, clear: 1, floor: 100_000 },
+  { id: "obsidian", name: "Obsidian", tint: "#14181A", ink: "#EAFBF7", inkSoft: "#97FCE4", etch: "#6F7B7E", roughness: 0.10, brush: 0.25, clear: 1, floor: 1_000_000 },
+  { id: "mint", name: "Mint", tint: "#7FE3CC", ink: "#03211C", inkSoft: "#0B4A3F", etch: "#3E9E8E", roughness: 0.22, brush: 0.6, clear: 1, floor: 10_000_000 },
 ]
 
 export function finishFor(volume: number): Finish {

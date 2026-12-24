@@ -38,7 +38,7 @@ uniform vec3 uInkSoft;
 uniform vec3 uEtch;
 uniform float uRough;
 uniform float uBrush;
-uniform float uClear;    // how much of the plate body is there at all, 0..1
+uniform float uClear;    // kept for older looks; the plate is solid
 
 const float VIEW = 1100.0;
 
@@ -129,33 +129,33 @@ void main() {
   vec3 pm = vec3(0.0);
   float alpha = 0.0;
 
-  // 1. the far side, seen through the plate: mirrored, soft, and offset by the tilt
-  vec2 slide = (uRot * vec3(0.0, 0.0, 1.0)).xy * vec2(-1.0, 1.0) * 16.0 / uSize;
-  vec3 far = textureLod(uBack, vec2(1.0 - uv.x, uv.y) + slide, 2.6).rgb;
-  float ghost = max(max(far.g, far.b), far.r * 0.7) * 0.11;
-  LAYER(uInkSoft * 0.6, ghost)
-
-  // 2. the plate body: a thin tinted sheet
-  LAYER(uTint * (0.30 + envSoft * 0.55), uClear)
-
-  // 3. what the surface mirrors. Glass at a glance, metal at a grazing angle.
+  // 1. the plate body: solid anodised metal, dark where it faces nothing bright
   float facing = clamp(dot(-view, normal), 0.0, 1.0);
-  float sheen = 0.13 + 0.87 * pow(1.0 - facing, 3.0);
-  sheen += abs(streak) * 0.10 * brush;
-  vec3 mirror = (env + glare) * mix(vec3(1.0), uTint * 2.2, 0.35);
-  float mirrorA = clamp(dot(mirror, vec3(0.3333)) * sheen, 0.0, 1.0);
+  float fresnel = pow(1.0 - facing, 3.0);
+  vec3 metal = uTint * (0.55 + envSoft * 1.1) + vec3(0.004);
+  LAYER(metal, 1.0)
+
+  // 2. what the surface mirrors: the studio's boxes, stretched along the grain and tinted by the metal
+  float sheen = 0.34 + 0.66 * fresnel;
+  sheen += abs(streak) * 0.22 * brush;
+  // the dim walls of the room are left out, so only the lamps show; a mint band low in the room
+  // gives the plate something to catch when it is tipped back
+  vec3 lamps = max(env - 0.2, 0.0) + vec3(0.59, 0.99, 0.89) * 0.5 * smoothstep(0.25, 0.95, -bounce.y) + glare;
+  vec3 mirror = lamps * mix(vec3(1.0), uTint * 3.0 + 0.25, 0.5);
+  float mirrorA = clamp(dot(lamps, vec3(0.3333)) * sheen * 0.62, 0.0, 0.58);
   LAYER(min(mirror, 1.6), mirrorA)
 
-  // 4. laser etch: a frosted floor that scatters the room instead of mirroring it
-  LAYER(uEtch * (0.50 + envSoft * 0.35), mask.r * 0.66)
+  // 3. laser etch: a frosted floor cut into the metal, which scatters the room instead of mirroring it
+  LAYER(uEtch * (0.34 + envSoft * 0.5), mask.r * 0.82)
 
-  // 5. metal inlays: solid, polished, and the only fully opaque part of the card
-  float gloss = dot(env, vec3(0.3333)) * 0.16 + glare * 0.14;
-  LAYER(uInkSoft * (0.74 + envSoft * 0.14) + gloss, mask.g)
+  // 4. inlays: polished metal set flush into the plate
+  float gloss = dot(env, vec3(0.3333)) * 0.22 + glare * 0.16;
+  LAYER(uInkSoft * (0.72 + envSoft * 0.16) + gloss, mask.g)
   LAYER(uInk * (0.80 + envSoft * 0.12) + gloss, mask.b)
 
-  // 6. the cut edge gathers light the way a thick clear sheet does
-  LAYER(uTint * env * 1.5 + env * 0.20 + vec3(0.02), chamfer * chamfer * 0.9)
+  // 5. the chamfered edge is bare polished metal, so it always catches a line of light
+  vec3 edge = env * mix(vec3(1.0), uTint * 3.0 + 0.3, 0.35) * 1.5 + uInkSoft * 0.10;
+  LAYER(min(edge, 1.5), chamfer * chamfer * 0.95)
 
   // soft shoulder, gamma, and a dither far below visibility to stop banding
   vec3 color = pm / max(alpha, 1e-4);
