@@ -1,12 +1,13 @@
-// A small WebGL2 renderer for one metal plate.
+// A small WebGL2 renderer for one clear metal plate.
 //
-// The face of the card arrives as a texture with three masks:
-//   red   = engraved into the metal (recessed, matte, its walls catch the light)
-//   green = soft inlay  (enamel, second colour)
-//   blue  = main inlay  (enamel, main colour)
-// The shader lights a brushed plate in a small studio of soft boxes. Tilting the
-// card slides the reflections, and the engraving is shaded from its own slope,
-// so the figures read as cut metal instead of print.
+// Each side of the card arrives as a texture with three masks:
+//   red   = etched into the plate (frosted, its walls catch the light)
+//   green = soft metal inlay
+//   blue  = main metal inlay
+// The plate itself is see-through: a tinted, lightly brushed sheet that mirrors
+// a small studio of soft boxes and lets whatever sits behind it show. The far
+// side of the card is seen through the plate, mirrored, dim and a little out of
+// focus, and it slides against the near side as the card tilts.
 
 const VERT = `#version 300 es
 in vec2 aPos;
@@ -22,6 +23,7 @@ in vec2 vUv;
 out vec4 outColor;
 
 uniform sampler2D uFace;
+uniform sampler2D uBack;    // the far side, drawn the way its own reader sees it
 uniform vec2 uSize;      // card size in css px
 uniform vec2 uTexel;     // 1 / texture size
 uniform float uScale;    // device px per css px
@@ -36,8 +38,11 @@ uniform vec3 uInkSoft;
 uniform vec3 uEtch;
 uniform float uRough;
 uniform float uBrush;
+uniform float uClear;    // how much of the plate body is there at all, 0..1
 
 const float VIEW = 1100.0;
+
+#define LAYER(col, a) { float la = clamp(a, 0.0, 1.0); pm = (col) * la + pm * (1.0 - la); alpha = la + alpha * (1.0 - la); }
 
 float hash(vec2 p) {
   p = fract(p * vec2(123.34, 456.21));
@@ -120,21 +125,45 @@ void main() {
   vec2 toPointer = (uPointer * uSize * 0.5 - p) / 150.0;
   float glare = (exp(-dot(toPointer, toPointer) * 1.6) + exp(-dot(toPointer, toPointer) * 0.35) * 0.18) * uGlare;
 
-  vec3 metal = uTint * (env + glare * 0.55) + (env + glare) * 0.045;
-  // laser etch: a frosted floor that scatters the room instead of mirroring it
-  vec3 floorCol = uEtch * (0.50 + envSoft * 0.35);
-  vec3 color = mix(metal, floorCol, mask.r);
+  // Layers are stacked back to front, premultiplied.
+  vec3 pm = vec3(0.0);
+  float alpha = 0.0;
 
-  // enamel inlays keep their own colour and only take a thin gloss
-  float gloss = dot(env, vec3(0.3333)) * 0.10 + glare * 0.10;
-  color = mix(color, uInkSoft * (0.80 + envSoft * 0.10) + gloss, mask.g);
-  color = mix(color, uInk * (0.86 + envSoft * 0.08) + gloss, mask.b);
+  // 1. the far side, seen through the plate: mirrored, soft, and offset by the tilt
+  vec2 slide = (uRot * vec3(0.0, 0.0, 1.0)).xy * vec2(-1.0, 1.0) * 16.0 / uSize;
+  vec3 far = textureLod(uBack, vec2(1.0 - uv.x, uv.y) + slide, 2.6).rgb;
+  float ghost = max(max(far.g, far.b), far.r * 0.7) * 0.11;
+  LAYER(uInkSoft * 0.6, ghost)
+
+  // 2. the plate body: a thin tinted sheet
+  LAYER(uTint * (0.30 + envSoft * 0.55), uClear)
+
+  // 3. what the surface mirrors. Glass at a glance, metal at a grazing angle.
+  float facing = clamp(dot(-view, normal), 0.0, 1.0);
+  float sheen = 0.13 + 0.87 * pow(1.0 - facing, 3.0);
+  sheen += abs(streak) * 0.10 * brush;
+  vec3 mirror = (env + glare) * mix(vec3(1.0), uTint * 2.2, 0.35);
+  float mirrorA = clamp(dot(mirror, vec3(0.3333)) * sheen, 0.0, 1.0);
+  LAYER(min(mirror, 1.6), mirrorA)
+
+  // 4. laser etch: a frosted floor that scatters the room instead of mirroring it
+  LAYER(uEtch * (0.50 + envSoft * 0.35), mask.r * 0.66)
+
+  // 5. metal inlays: solid, polished, and the only fully opaque part of the card
+  float gloss = dot(env, vec3(0.3333)) * 0.16 + glare * 0.14;
+  LAYER(uInkSoft * (0.74 + envSoft * 0.14) + gloss, mask.g)
+  LAYER(uInk * (0.80 + envSoft * 0.12) + gloss, mask.b)
+
+  // 6. the cut edge gathers light the way a thick clear sheet does
+  LAYER(uTint * env * 1.5 + env * 0.20 + vec3(0.02), chamfer * chamfer * 0.9)
 
   // soft shoulder, gamma, and a dither far below visibility to stop banding
+  vec3 color = pm / max(alpha, 1e-4);
   color = min(color, 0.75) + 0.25 * (1.0 - exp(-max(color - 0.75, 0.0) / 0.25));
   color = pow(clamp(color, 0.0, 1.0), vec3(1.0 / 2.2));
   color += (hash(gl_FragCoord.xy) - 0.5) / 255.0;
-  outColor = vec4(color * coverage, coverage);
+  alpha *= coverage;
+  outColor = vec4(color * alpha, alpha);
 }`
 
 export interface PlateLook {
@@ -144,6 +173,7 @@ export interface PlateLook {
   etch: string
   roughness: number
   brush: number
+  clear: number
 }
 
 export interface PlateFrame {
@@ -158,7 +188,7 @@ export interface PlateFrame {
 
 export interface PlateRenderer {
   resize(cssWidth: number, cssHeight: number, scale: number): void
-  setFace(source: HTMLCanvasElement): void
+  setFaces(near: HTMLCanvasElement, far: HTMLCanvasElement): void
   setLook(look: PlateLook): void
   draw(frame: PlateFrame): void
   dispose(): void
@@ -205,13 +235,19 @@ export function createPlateRenderer(canvas: HTMLCanvasElement, radius: number): 
   gl.enableVertexAttribArray(aPos)
   gl.vertexAttribPointer(aPos, 2, gl.FLOAT, false, 0, 0)
 
-  const texture = gl.createTexture()
-  gl.bindTexture(gl.TEXTURE_2D, texture)
-  gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, 1, 1, 0, gl.RGBA, gl.UNSIGNED_BYTE, new Uint8Array([0, 0, 0, 255]))
-  gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE)
-  gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE)
-  gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, gl.LINEAR)
-  gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.LINEAR_MIPMAP_LINEAR)
+  const makeTexture = (unit: number) => {
+    const texture = gl.createTexture()
+    gl.activeTexture(gl.TEXTURE0 + unit)
+    gl.bindTexture(gl.TEXTURE_2D, texture)
+    gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, 1, 1, 0, gl.RGBA, gl.UNSIGNED_BYTE, new Uint8Array([0, 0, 0, 255]))
+    gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE)
+    gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE)
+    gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, gl.LINEAR)
+    gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.LINEAR_MIPMAP_LINEAR)
+    gl.generateMipmap(gl.TEXTURE_2D)
+    return texture
+  }
+  const textures = [makeTexture(0), makeTexture(1)]
 
   const u = (name: string) => gl.getUniformLocation(program, name)
   const loc = {
@@ -229,8 +265,10 @@ export function createPlateRenderer(canvas: HTMLCanvasElement, radius: number): 
     etch: u("uEtch"),
     rough: u("uRough"),
     brush: u("uBrush"),
+    clear: u("uClear"),
   }
   gl.uniform1i(u("uFace"), 0)
+  gl.uniform1i(u("uBack"), 1)
   gl.uniform1f(loc.radius, radius)
   gl.uniform2f(loc.texel, 1, 1)
 
@@ -248,11 +286,14 @@ export function createPlateRenderer(canvas: HTMLCanvasElement, radius: number): 
       gl.uniform2f(loc.size, cssWidth, cssHeight)
       gl.uniform1f(loc.scale, scale)
     },
-    setFace(source) {
-      gl.bindTexture(gl.TEXTURE_2D, texture)
-      gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, gl.RGBA, gl.UNSIGNED_BYTE, source)
-      gl.generateMipmap(gl.TEXTURE_2D)
-      gl.uniform2f(loc.texel, 1 / source.width, 1 / source.height)
+    setFaces(near, far) {
+      ;[near, far].forEach((source, unit) => {
+        gl.activeTexture(gl.TEXTURE0 + unit)
+        gl.bindTexture(gl.TEXTURE_2D, textures[unit])
+        gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, gl.RGBA, gl.UNSIGNED_BYTE, source)
+        gl.generateMipmap(gl.TEXTURE_2D)
+      })
+      gl.uniform2f(loc.texel, 1 / near.width, 1 / near.height)
     },
     setLook(look) {
       gl.uniform3fv(loc.tint, linear(look.tint))
@@ -261,6 +302,7 @@ export function createPlateRenderer(canvas: HTMLCanvasElement, radius: number): 
       gl.uniform3fv(loc.etch, linear(look.etch))
       gl.uniform1f(loc.rough, look.roughness)
       gl.uniform1f(loc.brush, look.brush)
+      gl.uniform1f(loc.clear, look.clear)
     },
     draw(frame) {
       // Same turn the css transform applies, expressed with y pointing up.
@@ -289,7 +331,7 @@ export function createPlateRenderer(canvas: HTMLCanvasElement, radius: number): 
       gl.drawArrays(gl.TRIANGLE_STRIP, 0, 4)
     },
     dispose() {
-      gl.deleteTexture(texture)
+      textures.forEach((texture) => gl.deleteTexture(texture))
       gl.deleteBuffer(buffer)
       gl.deleteProgram(program)
     },

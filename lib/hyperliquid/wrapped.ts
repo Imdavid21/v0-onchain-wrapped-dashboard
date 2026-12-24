@@ -286,20 +286,21 @@ export type FinishId = "graphite" | "deepgreen" | "obsidian" | "mint"
 export interface Finish {
   id: FinishId
   name: string
-  tint: string // metal colour
+  tint: string // colour of the clear plate
   ink: string // main inlay
   inkSoft: string // second inlay
   etch: string // colour of the frosted floor where the metal is engraved
   roughness: number
   brush: number
+  clear: number // how solid the see-through body is, 0..1
   floor: number // volume needed, in dollars
 }
 
 export const FINISHES: Finish[] = [
-  { id: "graphite", name: "Graphite", tint: "#596164", ink: "#EAFBF7", inkSoft: "#97FCE4", etch: "#A9B4B7", roughness: 0.5, brush: 1, floor: 0 },
-  { id: "deepgreen", name: "Deep green", tint: "#0E5A4C", ink: "#EAFBF7", inkSoft: "#97FCE4", etch: "#50D2C1", roughness: 0.38, brush: 0.9, floor: 100_000 },
-  { id: "obsidian", name: "Obsidian", tint: "#3A4447", ink: "#EAFBF7", inkSoft: "#97FCE4", etch: "#8E9A9D", roughness: 0.12, brush: 0.12, floor: 1_000_000 },
-  { id: "mint", name: "Mint", tint: "#8DEBD4", ink: "#03211C", inkSoft: "#0B4A3F", etch: "#3F9E8C", roughness: 0.3, brush: 0.8, floor: 10_000_000 },
+  { id: "graphite", name: "Graphite", tint: "#596164", ink: "#EAFBF7", inkSoft: "#97FCE4", etch: "#C4CFD2", roughness: 0.42, brush: 1, clear: 0.20, floor: 0 },
+  { id: "deepgreen", name: "Deep green", tint: "#0E5A4C", ink: "#EAFBF7", inkSoft: "#97FCE4", etch: "#50D2C1", roughness: 0.34, brush: 0.9, clear: 0.30, floor: 100_000 },
+  { id: "obsidian", name: "Obsidian", tint: "#3A4447", ink: "#EAFBF7", inkSoft: "#97FCE4", etch: "#AEBABD", roughness: 0.12, brush: 0.15, clear: 0.38, floor: 1_000_000 },
+  { id: "mint", name: "Mint", tint: "#8DEBD4", ink: "#EAFBF7", inkSoft: "#97FCE4", etch: "#8DEBD4", roughness: 0.24, brush: 0.6, clear: 0.26, floor: 10_000_000 },
 ]
 
 export function finishFor(volume: number): Finish {
@@ -309,41 +310,17 @@ export function finishFor(volume: number): Finish {
 }
 
 // ---------------------------------------------------------------------------
-// Money. Dollars are what the API reports. Rupees use a public reference rate.
-
-export type Currency = "INR" | "USD"
-
-export interface Money {
-  currency: Currency
-  rate: number // rupees per dollar, 1 when currency is USD
-}
+// Money, in dollars, the way the API reports it.
 
 function trim(value: number, digits: number): string {
   return value.toFixed(digits).replace(/\.0+$/, "").replace(/(\.\d*[1-9])0+$/, "$1")
 }
 
-export function formatMoney(usd: number, money: Money, signed = false): string {
-  const value = Math.abs(usd) * (money.currency === "INR" ? money.rate : 1)
+export function formatMoney(usd: number, signed = false): string {
+  const value = Math.abs(usd)
   const sign = usd < 0 ? "−" : signed && usd > 0 ? "+" : ""
-  if (money.currency === "INR") {
-    if (value >= 1e7) return `${sign}₹${trim(value / 1e7, value >= 1e9 ? 0 : 2)} crore`
-    if (value >= 1e5) return `${sign}₹${trim(value / 1e5, 2)} lakh`
-    return `${sign}₹${Math.round(value).toLocaleString("en-IN")}`
-  }
   if (value >= 1e9) return `${sign}$${trim(value / 1e9, 2)}B`
   if (value >= 1e6) return `${sign}$${trim(value / 1e6, 2)}M`
   if (value >= 1e4) return `${sign}$${trim(value / 1e3, 1)}K`
   return `${sign}$${Math.round(value).toLocaleString("en-US")}`
-}
-
-export async function fetchRupeeRate(signal?: AbortSignal): Promise<number | null> {
-  try {
-    const res = await fetch("https://open.er-api.com/v6/latest/USD", { signal })
-    if (!res.ok) return null
-    const data = (await res.json()) as { rates?: Record<string, number> }
-    const rate = data.rates?.INR
-    return typeof rate === "number" && rate > 0 ? rate : null
-  } catch {
-    return null
-  }
 }

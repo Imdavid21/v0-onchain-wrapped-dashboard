@@ -4,9 +4,10 @@ import { forwardRef, useCallback, useEffect, useImperativeHandle, useRef, useSta
 import { FACE_H, FACE_W, type Face, type FaceFonts } from "./faces"
 import { type PlateLook, type PlateRenderer, createPlateRenderer } from "./metal-renderer"
 
-// One metal plate with many faces. Drag or flick to turn it, tap for the next
-// face, tilt it with the pointer (or the phone) to move the light. Every half
-// turn hides the plate edge on, and that is the moment the next face is cut in.
+// One clear metal plate with a front and a back. Drag or flick to turn it over,
+// tap to flip it, tilt it with the pointer (or the phone) to move the light.
+// The plate is see-through, so a light drifting behind it shows through the
+// body, and each side shows faintly, mirrored, through the other.
 
 const RADIUS = 22
 const TILT = 11 // degrees at the edge of the card
@@ -23,7 +24,7 @@ interface MetalCardProps {
   faces: Face[]
   look: PlateLook
   fonts: FaceFonts
-  /** Change this to send the card through one full celebratory turn back to its cover. */
+  /** Change this to send the card through one full turn that settles on its front. */
   mintKey?: string | number
 }
 
@@ -80,6 +81,7 @@ export const MetalCard = forwardRef<MetalCardHandle, MetalCardProps>(function Me
   const stageRef = useRef<HTMLDivElement>(null)
   const bodyRef = useRef<HTMLDivElement>(null)
   const glowRef = useRef<HTMLDivElement>(null)
+  const orbRef = useRef<HTMLDivElement>(null)
   const canvasRef = useRef<HTMLCanvasElement>(null)
   const rendererRef = useRef<PlateRenderer | null>(null)
   const flatRef = useRef(false)
@@ -140,7 +142,7 @@ export const MetalCard = forwardRef<MetalCardHandle, MetalCardProps>(function Me
       shownRef.current = -1
     }
     // If a font fails to load the faces keep the fallback they were drawn with.
-    Promise.all(wanted.map((f) => document.fonts.load(f, "0123 Hyperliquid ₹$"))).then(recut, recut)
+    Promise.all(wanted.map((f) => document.fonts.load(f, "0123 Hyperliquid $"))).then(recut, recut)
     return () => {
       alive = false
     }
@@ -239,7 +241,7 @@ export const MetalCard = forwardRef<MetalCardHandle, MetalCardProps>(function Me
       if (index !== shownRef.current) {
         shownRef.current = index
         const face = faceCanvas(index)
-        if (renderer) renderer.setFace(face)
+        if (renderer) renderer.setFaces(face, faceCanvas(mod(index + 1, total)))
         else paintFlat(canvas, face, lookRef.current)
         setActive(index)
       }
@@ -273,6 +275,14 @@ export const MetalCard = forwardRef<MetalCardHandle, MetalCardProps>(function Me
         const facing = Math.abs(Math.cos((lean * Math.PI) / 180))
         glow.style.opacity = String(ease * (0.25 + 0.75 * facing))
         glow.style.transform = `translate3d(${(-s.ty.p * 1.6).toFixed(2)}px, ${(s.tx.p * 1.6).toFixed(2)}px, 0) scaleX(${(0.3 + 0.7 * facing).toFixed(3)})`
+      }
+      // A light that wanders behind the plate, half hidden by it, to show it is clear.
+      const orb = orbRef.current
+      if (orb) {
+        const ox = s.reduced ? 0.34 : Math.sin(t * 0.23) * 0.46
+        const oy = s.reduced ? -0.3 : Math.cos(t * 0.31) * 0.36 - 0.06
+        orb.style.opacity = String(ease)
+        orb.style.transform = `translate3d(${(ox * w - s.ty.p * 2.4).toFixed(2)}px, ${(oy * h + s.tx.p * 2.4).toFixed(2)}px, 0)`
       }
     }
     raf = requestAnimationFrame(frame)
@@ -411,6 +421,13 @@ export const MetalCard = forwardRef<MetalCardHandle, MetalCardProps>(function Me
       if (!ctx) return null
       ctx.fillStyle = "#000000"
       ctx.fillRect(0, 0, out.width, out.height)
+      // the same light that sits behind the card on the page, so the plate reads as clear
+      const light = ctx.createRadialGradient(out.width * 0.66, out.height * 0.3, 0, out.width * 0.66, out.height * 0.3, 620)
+      light.addColorStop(0, "rgba(151,252,228,0.55)")
+      light.addColorStop(0.45, "rgba(80,210,193,0.18)")
+      light.addColorStop(1, "rgba(0,0,0,0)")
+      ctx.fillStyle = light
+      ctx.fillRect(0, 0, out.width, out.height)
       if (renderer) {
         // Render once at print size, straight on, and copy it before the next frame.
         renderer.resize(w, h, FACE_W / w)
@@ -442,10 +459,25 @@ export const MetalCard = forwardRef<MetalCardHandle, MetalCardProps>(function Me
             }}
           />
           <div
+            ref={orbRef}
+            aria-hidden
+            className="pointer-events-none absolute rounded-full"
+            style={{
+              left: "50%",
+              top: "50%",
+              width: size.w * 0.62,
+              height: size.w * 0.62,
+              margin: `${-size.w * 0.31}px 0 0 ${-size.w * 0.31}px`,
+              background: "radial-gradient(closest-side, rgba(151,252,228,0.85), rgba(80,210,193,0.35) 45%, rgba(0,0,0,0) 100%)",
+              filter: "blur(14px)",
+              opacity: 0,
+            }}
+          />
+          <div
             ref={bodyRef}
             role="button"
             tabIndex={0}
-            aria-label="Your Wrapped card. Press Enter or the arrow keys to turn it."
+            aria-label="Your Wrapped card. Press Enter or the arrow keys to turn it over."
             onPointerDown={onPointerDown}
             onPointerMove={onPointerMove}
             onPointerUp={onPointerUp}
@@ -458,7 +490,7 @@ export const MetalCard = forwardRef<MetalCardHandle, MetalCardProps>(function Me
             <canvas
               ref={canvasRef}
               className="block h-full w-full"
-              style={{ borderRadius: RADIUS, filter: "drop-shadow(0 30px 40px rgba(0,0,0,0.7))" }}
+              style={{ borderRadius: RADIUS }}
             />
           </div>
         </div>
@@ -475,7 +507,7 @@ export const MetalCard = forwardRef<MetalCardHandle, MetalCardProps>(function Me
               key={face.id}
               type="button"
               onClick={() => goTo(i)}
-              aria-label={`Face ${i + 1} of ${faces.length}`}
+              aria-label={i === 0 ? "Front of the card" : "Back of the card"}
               aria-current={i === active}
               className="group flex h-8 w-6 items-center justify-center outline-none"
             >

@@ -3,18 +3,15 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react"
 import { usePathname, useRouter, useSearchParams } from "next/navigation"
 import {
-  type Currency,
-  type Money,
   type WrappedStats,
   FINISHES,
   WrappedError,
   YEAR,
-  fetchRupeeRate,
   finishFor,
   isAddress,
   loadWrapped,
 } from "@/lib/hyperliquid/wrapped"
-import { type FaceFonts, buildFaces, coverFace } from "./faces"
+import { type FaceFonts, blankFaces, buildFaces } from "./faces"
 import { MetalCard, type MetalCardHandle } from "./metal-card"
 
 type Status =
@@ -34,23 +31,8 @@ export function HlWrapped({ fonts }: { fonts: FaceFonts }) {
 
   const [input, setInput] = useState(queryAddress)
   const [status, setStatus] = useState<Status>({ kind: "idle" })
-  const [currency, setCurrency] = useState<Currency>("INR")
-  const [rate, setRate] = useState<number | null>(null)
   const [note, setNote] = useState("")
   const cardRef = useRef<MetalCardHandle>(null)
-
-  // Rupees by default, dollars on the switch. The choice is remembered.
-  useEffect(() => {
-    if (window.localStorage.getItem("cur") === "USD") setCurrency("USD")
-    const controller = new AbortController()
-    fetchRupeeRate(controller.signal).then(setRate)
-    return () => controller.abort()
-  }, [])
-
-  const pickCurrency = (next: Currency) => {
-    setCurrency(next)
-    window.localStorage.setItem("cur", next)
-  }
 
   // The address in the link is the source of truth, so a card can be shared.
   useEffect(() => {
@@ -93,22 +75,16 @@ export function HlWrapped({ fonts }: { fonts: FaceFonts }) {
   }
 
   const stats = status.kind === "ready" ? status.stats : null
-  const usingRupees = currency === "INR" && rate !== null
-  const money: Money = useMemo(
-    () => (usingRupees ? { currency: "INR", rate: rate as number } : { currency: "USD", rate: 1 }),
-    [usingRupees, rate],
-  )
-
   const loadingAddress = status.kind === "loading" ? status.address : ""
   const loadingCount = status.kind === "loading" ? status.count : 0
   const faces = useMemo(() => {
-    if (stats) return buildFaces(stats, money)
+    if (stats) return buildFaces(stats)
     if (loadingAddress) {
       const line = loadingCount ? `Reading ${loadingCount.toLocaleString("en-US")} fills.` : "Reading your fills."
-      return [coverFace({ address: loadingAddress, line })]
+      return blankFaces(line, loadingAddress)
     }
-    return [coverFace({ line: "Paste a wallet to engrave your year." })]
-  }, [stats, money, loadingAddress, loadingCount])
+    return blankFaces("Paste a wallet to engrave your year.")
+  }, [stats, loadingAddress, loadingCount])
 
   const finish = stats ? finishFor(stats.volume) : FINISHES[0]
   const span = stats
@@ -131,7 +107,7 @@ export function HlWrapped({ fonts }: { fonts: FaceFonts }) {
     link.download = `hyperliquid-wrapped-${YEAR}.png`
     link.click()
     URL.revokeObjectURL(url)
-    flash("Saved this face as an image.")
+    flash("Saved this side as an image.")
   }
 
   const copyLink = async () => {
@@ -157,7 +133,7 @@ export function HlWrapped({ fonts }: { fonts: FaceFonts }) {
           Your {YEAR} on Hyperliquid
         </h1>
         <p className={`mt-4 max-w-md text-[17px] leading-relaxed ${quiet}`}>
-          One metal card, cut from your public fills. Turn it to read your year.
+          One clear metal card, cut from your public fills. Turn it over for the rest.
         </p>
 
         <form onSubmit={submit} className="mt-8 flex w-full max-w-md items-center gap-2">
@@ -191,37 +167,17 @@ export function HlWrapped({ fonts }: { fonts: FaceFonts }) {
         <MetalCard ref={cardRef} faces={faces} look={finish} fonts={fonts} mintKey={stats?.address ?? "blank"} />
 
         <p className={`mt-4 text-center text-[15px] ${quiet}`}>
-          {stats ? "Drag to turn the card. Tap for the next face." : "Move across the card to catch the light."}
+          {stats ? "Drag or tap to turn the card over." : "Move across the card to catch the light."}
         </p>
 
         {stats && (
           <div className="mt-6 flex flex-wrap items-center justify-center gap-2.5">
             <button type="button" onClick={save} className={action}>
-              Save this face
+              Save this side
             </button>
             <button type="button" onClick={copyLink} className={action}>
               Copy link
             </button>
-            <div role="group" aria-label="Currency" className="flex rounded-full border border-[#EAFBF7]/20 p-1">
-              {(["INR", "USD"] as const).map((cur) => {
-                const on = (cur === "INR") === usingRupees
-                const off = cur === "INR" && rate === null
-                return (
-                  <button
-                    key={cur}
-                    type="button"
-                    disabled={off}
-                    aria-pressed={on}
-                    onClick={() => pickCurrency(cur)}
-                    className={`h-8 w-10 rounded-full text-[15px] transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#97FCE4] disabled:opacity-30 ${
-                      on ? "bg-[#EAFBF7] text-black" : "text-[#EAFBF7]/70 hover:text-[#EAFBF7]"
-                    }`}
-                  >
-                    {cur === "INR" ? "₹" : "$"}
-                  </button>
-                )
-              })}
-            </div>
           </div>
         )}
         <p role="status" className="mt-3 min-h-6 text-[15px] text-[#97FCE4]">
@@ -242,11 +198,10 @@ export function HlWrapped({ fonts }: { fonts: FaceFonts }) {
               ? "The API serves only the latest 10,000 fills per wallet, so earlier trades this year are not counted. "
               : ""}
             Realized profit is closed profit minus trading fees, before funding.
-            {usingRupees ? ` Rupee values use ₹${(rate as number).toFixed(2)} per dollar from open.er-api.com.` : ""}
           </p>
         )}
         <p className="mt-2">
-          Built by the Hyperliquid India community. This is not an official Hyperliquid product. Last year lives at{" "}
+          This is a community project, not an official Hyperliquid product. Last year lives at{" "}
           <a href="/2025" className="underline underline-offset-4 hover:text-[#97FCE4]">
             Onchain Wrapped 2025
           </a>

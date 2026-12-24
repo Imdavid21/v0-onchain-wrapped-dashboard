@@ -1,9 +1,8 @@
-// Draws each face of the card as three masks for the metal shader:
-// red is engraved, green is the soft inlay, blue is the main inlay.
-// One short line and at most one number per face.
+// Draws the two sides of the card as three masks for the plate shader:
+// red is etched, green is the soft inlay, blue is the main inlay.
+// The front carries one figure and one line. The back is the spec plate.
 
 import {
-  type Money,
   type WrappedStats,
   YEAR,
   dateOfDay,
@@ -102,140 +101,40 @@ function base(ctx: Ctx) {
   ctx.lineJoin = "round"
 }
 
-// Small engraved mark and the face count, shared by every stat face.
-function footer(ctx: Ctx, fonts: FaceFonts, index: number, total: number) {
-  mark(ctx, M + 44, FACE_H - M - 16, 124, ENGRAVE)
-  ctx.font = `500 44px ${fonts.sans}`
-  ctx.fillStyle = ENGRAVE
-  ctx.textAlign = "right"
-  const pad = (n: number) => String(n).padStart(2, "0")
-  ctx.fillText(`${pad(index)}/${pad(total)}`, FACE_W - M, FACE_H - M)
-  ctx.textAlign = "left"
-}
-
-function statText(ctx: Ctx, fonts: FaceFonts, hero: string, line: string) {
-  const width = FACE_W - M * 2
-  const size = fitText(ctx, hero, fonts.serif, 400, 250, width)
-  ctx.font = `400 ${size}px ${fonts.serif}`
-  ctx.fillStyle = INK
-  ctx.fillText(hero, M - size * 0.03, 1130)
-  ctx.font = `500 50px ${fonts.sans}`
-  ctx.fillStyle = SOFT
-  wrap(ctx, line, width).forEach((text, i) => ctx.fillText(text, M, 1226 + i * 68))
-}
-
-const ART = { x: M, y: 150, w: FACE_W - M * 2, h: 640 }
-
-// Counts are drawn on a square root scale so quiet weeks still leave a mark.
-const soften = (v: number, max: number) => Math.sqrt(Math.max(0, v) / max)
-
-function bars(ctx: Ctx, values: number[], highlight = -1, scale: (v: number, max: number) => number = (v, max) => v / max) {
-  const max = Math.max(...values, 1e-9)
-  const gap = values.length > 40 ? 3 : 18
-  const bw = (ART.w - gap * (values.length - 1)) / values.length
-  values.forEach((v, i) => {
-    const h = Math.max(bw, scale(v, max) * ART.h)
-    ctx.fillStyle = i === highlight ? SOFT : ENGRAVE
-    ctx.beginPath()
-    ctx.roundRect(ART.x + i * (bw + gap), ART.y + ART.h - h, bw, h, Math.min(bw / 2, 14))
-    ctx.fill()
-  })
-}
-
-function ring(ctx: Ctx, values: number[], highlight = -1) {
-  const max = Math.max(...values, 1e-9)
-  const cx = FACE_W / 2
-  const cy = ART.y + ART.h / 2
-  const inner = 120
-  const outer = ART.h / 2
-  ctx.lineWidth = values.length > 30 ? 13 : 24
-  values.forEach((v, i) => {
-    const angle = (i / values.length) * Math.PI * 2 - Math.PI / 2
-    const r = inner + 16 + soften(v, max) * (outer - inner - 16)
-    ctx.strokeStyle = i === highlight ? SOFT : ENGRAVE
-    ctx.beginPath()
-    ctx.moveTo(cx + Math.cos(angle) * inner, cy + Math.sin(angle) * inner)
-    ctx.lineTo(cx + Math.cos(angle) * r, cy + Math.sin(angle) * r)
-    ctx.stroke()
-  })
-}
-
-function curve(ctx: Ctx, values: number[]) {
+function curve(ctx: Ctx, values: number[], box: { x: number; y: number; w: number; h: number }) {
   if (values.length < 2) return
-  const total = values.length
   const min = Math.min(0, ...values)
   const max = Math.max(0, ...values)
   const span = max - min || 1
-  const x = (i: number) => ART.x + (i / (total - 1)) * ART.w
-  const y = (v: number) => ART.y + ART.h - ((v - min) / span) * ART.h
+  const x = (i: number) => box.x + (i / (values.length - 1)) * box.w
+  const y = (v: number) => box.y + box.h - ((v - min) / span) * box.h
   // zero line, so the eye knows where even sits
   ctx.strokeStyle = ENGRAVE
   ctx.lineWidth = 3
   ctx.setLineDash([2, 16])
   ctx.beginPath()
-  ctx.moveTo(ART.x, y(0))
-  ctx.lineTo(ART.x + ART.w, y(0))
+  ctx.moveTo(box.x, y(0))
+  ctx.lineTo(box.x + box.w, y(0))
   ctx.stroke()
   ctx.setLineDash([])
-  ctx.lineWidth = 16
+  ctx.lineWidth = 12
   ctx.beginPath()
   values.forEach((v, i) => (i ? ctx.lineTo(x(i), y(v)) : ctx.moveTo(x(i), y(v))))
   ctx.stroke()
   ctx.fillStyle = SOFT
   ctx.beginPath()
-  ctx.arc(x(values.length - 1), y(values[values.length - 1]), 20, 0, Math.PI * 2)
+  ctx.arc(x(values.length - 1), y(values[values.length - 1]), 17, 0, Math.PI * 2)
   ctx.fill()
 }
 
-function yearGrid(ctx: Ctx, daily: number[]) {
-  // one row per month, one mark per day
-  const cols = 31
-  const cell = ART.w / cols
-  const rowH = ART.h / 12
-  let d = 0
-  for (let month = 0; month < 12; month++) {
-    const length = new Date(Date.UTC(YEAR, month + 1, 0)).getUTCDate()
-    for (let day = 0; day < length; day++, d++) {
-      const cx = ART.x + day * cell + cell / 2
-      const cy = ART.y + month * rowH + rowH / 2
-      ctx.fillStyle = ENGRAVE
-      ctx.beginPath()
-      if (daily[d] > 0) ctx.roundRect(cx - cell * 0.38, cy - rowH * 0.34, cell * 0.76, rowH * 0.68, 7)
-      else ctx.arc(cx, cy, 2.4, 0, Math.PI * 2)
-      ctx.fill()
-    }
-  }
-}
-
-function marketArcs(ctx: Ctx, stats: WrappedStats) {
-  // the top market sweeps most of the way round, the rest are drawn against it
-  const cx = FACE_W / 2
-  const cy = ART.y + ART.h / 2
-  const top = stats.markets.slice(0, 5)
-  const lead = top[0]?.volume || 1
-  ctx.lineWidth = 34
-  top.forEach((market, i) => {
-    const r = ART.h / 2 - 17 - i * 58
-    ctx.strokeStyle = i === 0 ? SOFT : ENGRAVE
-    ctx.beginPath()
-    ctx.arc(cx, cy, r, -Math.PI / 2, -Math.PI / 2 + Math.max(0.03, (market.volume / lead) * 0.82) * Math.PI * 2)
-    ctx.stroke()
-  })
-}
-
-function leanBar(ctx: Ctx, long: number) {
-  const h = 150
-  const y = ART.y + ART.h - h - 80
-  const gap = 18
-  const wl = Math.max(h, Math.min(ART.w - h - gap, (ART.w - gap) * long))
-  ctx.fillStyle = SOFT
-  ctx.beginPath()
-  ctx.roundRect(ART.x, y, wl, h, 28)
-  ctx.fill()
+// Bottom line shared by both sides: small etched words left and right.
+function footer(ctx: Ctx, fonts: FaceFonts, left: string, right: string) {
+  ctx.font = `500 42px ${fonts.sans}`
   ctx.fillStyle = ENGRAVE
-  ctx.beginPath()
-  ctx.roundRect(ART.x + wl + gap, y, ART.w - wl - gap, h, 28)
-  ctx.fill()
+  ctx.fillText(left, M, FACE_H - M)
+  ctx.textAlign = "right"
+  ctx.fillText(right, FACE_W - M, FACE_H - M)
+  ctx.textAlign = "left"
 }
 
 function hourLabel(hour: number): string {
@@ -247,125 +146,109 @@ function dayLabel(day: number): string {
   return dateOfDay(day).toLocaleDateString("en-US", { month: "long", day: "numeric", timeZone: "UTC" })
 }
 
-export interface CoverState {
-  address?: string
+export interface FrontState {
+  hero: string
   line: string
+  address?: string
 }
 
-export function coverFace(state: CoverState): Face {
+function front(state: FrontState): Face {
   return {
-    id: "cover",
-    spoken: `Hyperliquid ${YEAR}. ${state.line}`,
+    id: "front",
+    spoken: `${state.hero} ${state.line}`,
     draw(ctx, fonts) {
       base(ctx)
       halftoneMark(ctx, FACE_W / 2, 500, 1040, SOFT)
-      ctx.font = `400 250px ${fonts.serif}`
+      const width = FACE_W - M * 2
+      const size = fitText(ctx, state.hero, fonts.serif, 400, 250, width)
+      ctx.font = `400 ${size}px ${fonts.serif}`
       ctx.fillStyle = INK
-      ctx.fillText(String(YEAR), M - 8, 1130)
+      ctx.fillText(state.hero, M - size * 0.03, 1130)
       ctx.font = `500 50px ${fonts.sans}`
       ctx.fillStyle = SOFT
-      wrap(ctx, state.line, FACE_W - M * 2).forEach((text, i) => ctx.fillText(text, M, 1226 + i * 68))
-      if (state.address) {
-        ctx.font = `500 44px ${fonts.sans}`
-        ctx.fillStyle = ENGRAVE
-        ctx.fillText(shortAddress(state.address), M, FACE_H - M)
-      }
-      ctx.textAlign = "right"
-      ctx.font = `500 44px ${fonts.sans}`
-      ctx.fillStyle = ENGRAVE
-      ctx.fillText("Wrapped", FACE_W - M, FACE_H - M)
-      ctx.textAlign = "left"
+      wrap(ctx, state.line, width).forEach((text, i) => ctx.fillText(text, M, 1226 + i * 68))
+      footer(ctx, fonts, state.address ? shortAddress(state.address) : "", `Wrapped ${YEAR}`)
     },
   }
 }
 
-export function buildFaces(stats: WrappedStats, money: Money): Face[] {
+// The back before a wallet is read: only the mark, etched.
+function blankBack(): Face {
+  return {
+    id: "back",
+    spoken: "The back of the card is blank until a wallet is read.",
+    draw(ctx, fonts) {
+      base(ctx)
+      mark(ctx, FACE_W / 2, FACE_H / 2 - 40, 900, ENGRAVE)
+      footer(ctx, fonts, "Hyperliquid", String(YEAR))
+    },
+  }
+}
+
+/** The card before any figures: a line on the front, a blank back. */
+export function blankFaces(line: string, address?: string): Face[] {
+  return [front({ hero: String(YEAR), line, address }), blankBack()]
+}
+
+/** One card, two sides: the year's volume on the front, everything else on the back. */
+export function buildFaces(stats: WrappedStats): Face[] {
   const finish = finishFor(stats.volume)
-  const specs: { id: string; hero: string; line: string; art: (ctx: Ctx, fonts: FaceFonts) => void }[] = []
-
-  specs.push({
-    id: "volume",
-    hero: formatMoney(stats.volume, money),
-    // A wallet with more fills than the API keeps cannot claim the whole year.
-    line: stats.truncated ? "traded in the fills the API still keeps." : "traded on Hyperliquid this year.",
-    art: (ctx) => bars(ctx, stats.monthlyVolume),
-  })
-  specs.push({
-    id: "trades",
-    hero: stats.trades.toLocaleString("en-US"),
-    line: stats.trades === 1 ? "trade, settled onchain." : "trades, every one settled onchain.",
-    art: (ctx) => ring(ctx, stats.weeklyTrades),
-  })
-  if (stats.markets[0]) {
-    specs.push({
-      id: "market",
-      hero: stats.markets[0].name,
-      line: stats.marketCount > 1 ? "was the market you traded most." : "was the one market you traded.",
-      art: (ctx) => marketArcs(ctx, stats),
-    })
-  }
-  specs.push({
-    id: "pnl",
-    hero: formatMoney(stats.realizedPnl, money, true),
-    line: "realized after fees.",
-    art: (ctx) => curve(ctx, stats.cumulativePnl.slice(Math.max(0, stats.dailyTrades.findIndex((n) => n > 0)))),
-  })
-  if (stats.bestDay) {
-    const best = stats.bestDay
-    const weekly: number[] = new Array(53).fill(0)
-    stats.dailyPnl.forEach((v, d) => (weekly[Math.min(52, Math.floor(d / 7))] += Math.max(0, v)))
-    specs.push({
-      id: "best-day",
-      hero: dayLabel(best.day),
-      line: stats.truncated ? "was your best day in that stretch." : "was your best day of the year.",
-      art: (ctx) => bars(ctx, weekly, Math.min(52, Math.floor(best.day / 7)), soften),
-    })
-  }
-  specs.push({
-    id: "days",
-    hero: String(stats.activeDays),
-    line: stats.activeDays === 1 ? "day you showed up to trade." : "days you showed up to trade.",
-    art: (ctx) => yearGrid(ctx, stats.dailyTrades),
-  })
-  specs.push({
-    id: "hour",
-    hero: hourLabel(stats.busiestHour),
-    line: "was your busiest hour.",
-    art: (ctx) => ring(ctx, stats.hourly, stats.busiestHour),
-  })
+  const rows: [string, string][] = [
+    ["Trades", stats.trades.toLocaleString("en-US")],
+    ["Realized after fees", formatMoney(stats.realizedPnl, true)],
+  ]
+  if (stats.markets[0]) rows.push(["Top market", stats.markets[0].name])
+  rows.push(["Days traded", String(stats.activeDays)])
+  if (stats.bestDay) rows.push(["Best day", dayLabel(stats.bestDay.day)])
+  rows.push(["Busiest hour", hourLabel(stats.busiestHour)])
   if (stats.longShare !== null) {
-    const long = stats.longShare
-    const leanLong = long >= 0.5
-    specs.push({
-      id: "lean",
-      hero: `${Math.round((leanLong ? long : 1 - long) * 100)}% ${leanLong ? "long" : "short"}`,
-      line: "is how you leaned when you opened.",
-      art: (ctx) => leanBar(ctx, long),
-    })
+    const long = stats.longShare >= 0.5
+    rows.push(["Lean", `${Math.round((long ? stats.longShare : 1 - stats.longShare) * 100)}% ${long ? "long" : "short"}`])
   }
-  specs.push({
-    id: "finish",
-    hero: finish.name,
-    line: "is your finish, earned by volume.",
-    art: (ctx) => mark(ctx, FACE_W / 2, ART.y + ART.h / 2, 1040, ENGRAVE),
-  })
+  const pnl = stats.cumulativePnl.slice(Math.max(0, stats.dailyTrades.findIndex((n) => n > 0)))
 
-  const total = specs.length + 1
-  const cover = coverFace({
-    address: stats.address,
-    line: stats.truncated ? "Your most recent fills on Hyperliquid." : "Your year on Hyperliquid.",
-  })
+  const back: Face = {
+    id: "back",
+    spoken: `${rows.map(([label, value]) => `${label}, ${value}.`).join(" ")} Finish, ${finish.name}.`,
+    draw(ctx, fonts) {
+      base(ctx)
+      const width = FACE_W - M * 2
+      // realized profit through the year, etched across the top
+      curve(ctx, pnl, { x: M, y: 130, w: width, h: 330 })
+      const top = 560
+      const rowH = 122
+      rows.forEach(([label, value], i) => {
+        const y = top + i * rowH
+        ctx.fillStyle = ENGRAVE
+        ctx.fillRect(M, y, width, 2)
+        ctx.font = `500 40px ${fonts.sans}`
+        ctx.fillText(label, M, y + 80)
+        const size = fitText(ctx, value, fonts.serif, 400, 72, width - 440)
+        ctx.font = `400 ${size}px ${fonts.serif}`
+        ctx.fillStyle = INK
+        ctx.textAlign = "right"
+        ctx.fillText(value, FACE_W - M, y + 86)
+        ctx.textAlign = "left"
+      })
+      ctx.fillStyle = ENGRAVE
+      ctx.fillRect(M, top + rows.length * rowH, width, 2)
+      mark(ctx, M + 40, FACE_H - M - 15, 112, SOFT)
+      ctx.font = `500 42px ${fonts.sans}`
+      ctx.fillStyle = ENGRAVE
+      ctx.fillText(finish.name, M + 104, FACE_H - M)
+      ctx.textAlign = "right"
+      ctx.fillText(shortAddress(stats.address), FACE_W - M, FACE_H - M)
+      ctx.textAlign = "left"
+    },
+  }
+
   return [
-    cover,
-    ...specs.map((spec, i): Face => ({
-      id: spec.id,
-      spoken: `${spec.hero} ${spec.line}`,
-      draw(ctx, fonts) {
-        base(ctx)
-        spec.art(ctx, fonts)
-        statText(ctx, fonts, spec.hero, spec.line)
-        footer(ctx, fonts, i + 2, total)
-      },
-    })),
+    front({
+      hero: formatMoney(stats.volume),
+      // A wallet with more fills than the API keeps cannot claim the whole year.
+      line: stats.truncated ? "traded in the fills the API still keeps." : `traded on Hyperliquid in ${YEAR}.`,
+      address: stats.address,
+    }),
+    back,
   ]
 }
