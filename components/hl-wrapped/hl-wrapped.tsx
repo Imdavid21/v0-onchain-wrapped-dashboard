@@ -2,11 +2,12 @@
 
 import { useCallback, useEffect, useMemo, useRef, useState } from "react"
 import { usePathname, useRouter, useSearchParams } from "next/navigation"
-import { type WrappedStats, WrappedError, YEAR, finishFor, formatMoney, isAddress, loadWrapped } from "@/lib/hyperliquid/wrapped"
-import { type FaceFonts, buildFaces } from "./faces"
-import { Mark } from "./market-card"
-import { MetalCard, type MetalCardHandle } from "./metal-card"
-import { LAST_SCENE, Ribbon } from "./ribbon"
+import { type WrappedStats, WrappedError, YEAR, FINISHES, finishFor, isAddress, loadWrapped } from "@/lib/hyperliquid/wrapped"
+import { type FaceFonts, blankFaces, storyFaces } from "./faces"
+import { MetalCard, type MetalCardHandle, type Pose } from "./metal-card"
+
+// One metal plate, from the first second to the last. Each scene is a different
+// way of holding it, and a different face of the year cut into it.
 
 type Status =
   | { kind: "idle" }
@@ -14,30 +15,22 @@ type Status =
   | { kind: "ready"; stats: WrappedStats }
   | { kind: "error"; message: string }
 
+const LAST_SCENE = 4
+const MARK =
+  "M175.11589,99.27891c0,49.46366-30.3687,65.33789-46.47302,51.30413-13.11357-11.5031-17.02471-35.88989-36.81018-38.42055-25.07698-2.99085-27.37764,30.36839-43.94216,30.36839-19.3254,0-23.00642-27.83773-23.00642-42.33179,0-14.72405,4.14115-34.73961,20.47565-34.73961,19.09528,0,20.24566,28.75802,44.17226,27.14754,23.69661-1.61047,24.1567-31.51877,39.80103-44.17224,13.57335-11.27313,45.78283.69019,45.78283,50.84413Z"
+
 const longDate = (time: number) =>
   new Date(time).toLocaleDateString("en-US", { month: "long", day: "numeric", timeZone: "UTC" })
 
-// Counts a figure in. The digits are tabular, so the number never shifts sideways.
-function useCount(target: number, ms = 1400): number {
-  const [value, setValue] = useState(target)
-  useEffect(() => {
-    if (window.matchMedia("(prefers-reduced-motion: reduce)").matches) return setValue(target)
-    let raf = 0
-    const start = performance.now()
-    const tick = (now: number) => {
-      const t = Math.min(1, (now - start) / ms)
-      setValue(target * (0.5 - 0.5 * Math.cos(Math.PI * Math.pow(t, 0.8))))
-      if (t < 1) raf = requestAnimationFrame(tick)
-    }
-    raf = requestAnimationFrame(tick)
-    return () => cancelAnimationFrame(raf)
-  }, [target, ms])
-  return value
-}
-
-function Figure({ value, format }: { value: number; format: (v: number) => string }) {
-  return <>{format(useCount(value))}</>
-}
+// How the plate is held in each scene: upright, close and tipped back along its length,
+// swung aside, laid over on its corner, then upright again to be turned by hand.
+const HOLDS: Omit<Pose, "x" | "y">[] = [
+  { rx: 5, ry: -9, rz: -2, scale: 1 },
+  { rx: 50, ry: 0, rz: -15, scale: 1.5 },
+  { rx: -7, ry: 24, rz: 4, scale: 1.14 },
+  { rx: 40, ry: -6, rz: 17, scale: 1.36 },
+  { rx: 0, ry: 0, rz: 0, scale: 1 },
+]
 
 export function HlWrapped({ fonts }: { fonts: FaceFonts }) {
   const router = useRouter()
@@ -49,7 +42,7 @@ export function HlWrapped({ fonts }: { fonts: FaceFonts }) {
   const [status, setStatus] = useState<Status>({ kind: "idle" })
   const [scene, setScene] = useState(0)
   const [note, setNote] = useState("")
-  const [room, setRoom] = useState({ scale: 1, wide: true })
+  const [room, setRoom] = useState({ w: 1440, h: 810, wide: true })
   const rootRef = useRef<HTMLElement>(null)
   const cardRef = useRef<MetalCardHandle>(null)
 
@@ -83,11 +76,7 @@ export function HlWrapped({ fonts }: { fonts: FaceFonts }) {
   useEffect(() => {
     const root = rootRef.current
     if (!root) return
-    const measure = () => {
-      const wide = root.clientWidth >= 900
-      const scale = Math.min(root.clientWidth / (wide ? 1440 : 640), root.clientHeight / (wide ? 810 : 1050))
-      setRoom({ scale: Math.max(0.42, Math.min(1.2, scale)), wide })
-    }
+    const measure = () => setRoom({ w: root.clientWidth, h: root.clientHeight, wide: root.clientWidth >= 900 })
     measure()
     const observer = new ResizeObserver(measure)
     observer.observe(root)
@@ -145,40 +134,32 @@ export function HlWrapped({ fonts }: { fonts: FaceFonts }) {
     }
   }
 
-  const faces = useMemo(() => (stats ? buildFaces(stats) : null), [stats])
+  const faces = useMemo(() => (stats ? storyFaces(stats) : blankFaces("Your year on Hyperliquid.")), [stats])
   const span = stats
     ? longDate(stats.from) === longDate(stats.to)
       ? `on ${longDate(stats.to)}`
       : `from ${longDate(stats.from)} to ${longDate(stats.to)}`
     : ""
-
-  // One number and one line for each scene.
-  const scenes = useMemo(() => {
-    if (!stats) return []
-    const top = stats.markets[0]
-    return [
-      {
-        figure: <Figure value={stats.volume} format={(v) => formatMoney(v)} />,
-        line: stats.truncated ? "traded in the fills the API still keeps." : `traded on Hyperliquid in ${YEAR}.`,
-      },
-      {
-        figure: <Figure value={stats.trades} format={(v) => Math.round(v).toLocaleString("en-US")} />,
-        line: stats.trades === 1 ? "trade, settled onchain." : "trades, every one settled onchain.",
-      },
-      { figure: top?.name ?? "", line: stats.marketCount > 1 ? "was the market you traded most." : "was the one market you traded." },
-      {
-        figure: <Figure value={stats.yearPnl ?? stats.realizedPnl} format={(v) => formatMoney(v, true)} />,
-        line: stats.yearPnl !== null ? `made in ${YEAR}, funding included.` : "realized after fees.",
-      },
-      { figure: null, line: `Your ${YEAR}, on one card.` },
-    ]
-  }, [stats])
-  const now = scenes[scene]
   const onCard = Boolean(stats) && scene === LAST_SCENE
+  const word = stats ? (faces[scene] as { word?: string }).word ?? "" : String(YEAR)
+
+  // Before a wallet is read the plate waits beside the form; after, it takes the middle.
+  const cardWidth = Math.round(Math.min(room.wide ? 330 : 250, (room.h - (room.wide ? 250 : 330)) / 1.5))
+  const pose = useMemo<Pose>(() => {
+    if (!stats) {
+      return room.wide
+        ? { rx: 7, ry: -16, rz: -5, scale: 1, x: room.w * 0.2, y: 0 }
+        : { rx: 7, ry: -12, rz: -4, scale: 0.92, x: 0, y: room.h * 0.17 }
+    }
+    const hold = HOLDS[scene]
+    const scale = room.wide ? hold.scale : 1 + (hold.scale - 1) * 0.55
+    return { ...hold, scale, x: 0, y: room.wide ? 0 : -room.h * 0.02 }
+  }, [stats, scene, room])
 
   const quiet =
     "rounded-[10px] border border-[#EAFBF7]/20 px-4 py-2.5 text-[15px] text-[#EAFBF7] transition-colors hover:border-[#97FCE4] hover:text-[#97FCE4] focus-visible:border-[#97FCE4] focus-visible:outline-none disabled:opacity-30 disabled:hover:border-[#EAFBF7]/20 disabled:hover:text-[#EAFBF7]"
-  const figureSize = room.wide ? "clamp(84px, 10.4vw, 176px)" : "clamp(58px, 17vw, 96px)"
+  const solid =
+    "rounded-[10px] bg-[#97FCE4] px-4 py-2.5 text-[15px] text-[#03211C] transition-opacity hover:opacity-90 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white"
 
   return (
     <main
@@ -188,120 +169,92 @@ export function HlWrapped({ fonts }: { fonts: FaceFonts }) {
     >
       <h1 className="sr-only">Hyperliquid Wrapped {YEAR}</h1>
 
-      {/* the world: the ribbon of cards, and the one card it becomes */}
-      <div
-        className="absolute inset-0"
-        style={{
-          // the cards fall away into the dark before they reach the words
-          maskImage: room.wide
-            ? "linear-gradient(to right, transparent 39%, black 53%)"
-            : "linear-gradient(to bottom, transparent 30%, black 40%)",
-          WebkitMaskImage: room.wide
-            ? "linear-gradient(to right, transparent 39%, black 53%)"
-            : "linear-gradient(to bottom, transparent 30%, black 40%)",
-        }}
-      >
-      <div className="absolute" style={room.wide ? { left: "34%", right: 0, top: 0, bottom: 0 } : { left: 0, right: 0, top: "36%", bottom: "8%" }}>
-        <Ribbon markets={stats ? stats.markets : null} scene={stats ? scene : 0} hurry={loading} scale={room.scale} />
-        {stats && faces && (
-          <div
-            className="absolute left-1/2 top-1/2 transition-opacity duration-700"
-            style={{
-              width: 300 * room.scale,
-              transform: "translate(-50%, -50%)",
-              opacity: onCard ? 1 : 0,
-              transitionDelay: onCard ? "450ms" : "0ms",
-              pointerEvents: onCard ? "auto" : "none",
-              zIndex: 200000,
-            }}
-          >
-            <MetalCard ref={cardRef} faces={faces} look={finishFor(stats.volume)} fonts={fonts} maxWidth={Math.round(292 * room.scale)} mintKey={onCard ? "card" : "wait"} />
-          </div>
-        )}
-      </div>
+      {/* one word, very large and very quiet, that the clear plate stands in front of */}
+      <div aria-hidden className="pointer-events-none absolute inset-0 flex items-center justify-center overflow-hidden">
+        <span
+          key={word}
+          className="hlw-word whitespace-nowrap font-light leading-none tracking-[-0.06em] text-[#EAFBF7]"
+          style={{ fontSize: `min(${Math.round(150 / Math.max(4, word.length))}vw, 62svh)` }}
+        >
+          {word}
+        </span>
       </div>
 
-      <div className="pointer-events-none absolute left-[6vw] top-[5svh] flex items-center gap-3 text-[17px] text-[#EAFBF7]">
-        <Mark width={34} color="#97FCE4" />
+      {/* the plate, and the one light behind it */}
+      <div className="absolute inset-0 flex items-center justify-center">
+        <div className="relative" style={{ width: cardWidth }}>
+          <div
+            aria-hidden
+            className="hlw-light pointer-events-none absolute left-1/2 top-1/2"
+            style={{
+              width: cardWidth * 3.4,
+              height: cardWidth * 3.4,
+              marginLeft: -cardWidth * 1.7 + pose.x,
+              marginTop: -cardWidth * 1.7 + pose.y,
+              transition: "margin 1.4s cubic-bezier(0.22, 1, 0.36, 1)",
+              background:
+                "radial-gradient(closest-side, rgba(151,252,228,0.34) 0%, rgba(80,210,193,0.16) 30%, rgba(22,96,86,0.07) 58%, rgba(3,33,28,0) 100%)",
+            }}
+          />
+          <MetalCard
+            ref={cardRef}
+            faces={faces}
+            look={stats ? finishFor(stats.volume) : FINISHES[0]}
+            fonts={fonts}
+            maxWidth={cardWidth}
+            index={stats ? scene : 0}
+            pose={pose}
+            interactive={!stats || onCard}
+            mintKey={loading ? `read-${status.count}` : stats ? "ready" : "wait"}
+          />
+        </div>
+      </div>
+
+      <div className="pointer-events-none absolute left-[6vw] top-[5svh] flex items-center gap-3 text-[17px]">
+        <svg width={34} height={24} viewBox="22 46 156 110" aria-hidden>
+          <path d={MARK} fill="#97FCE4" />
+        </svg>
         Wrapped {YEAR}
       </div>
 
-      {/* the words: one number, one line */}
-      <div
-        className={`pointer-events-none absolute ${room.wide ? "left-[6vw] top-1/2 w-[40vw] -translate-y-1/2" : "left-[6vw] right-[6vw] top-[13svh]"}`}
-        style={{ zIndex: 300000 }}
-      >
-        {stats && now ? (
-          <div key={scene} aria-live="polite">
-            {now.figure !== null && (
-              <p
-                className="hlw-rise whitespace-nowrap font-light leading-[0.95] tracking-[-0.045em] text-white"
-                style={{ fontSize: figureSize, fontFeatureSettings: "'tnum'" }}
-              >
-                {now.figure}
+      {!stats && (
+        <div className={`absolute ${room.wide ? "left-[6vw] top-1/2 w-[42vw] -translate-y-1/2" : "left-[6vw] right-[6vw] top-[13svh]"}`}>
+          {loading ? (
+            <p className="text-[19px] sm:text-[23px]" style={{ fontFeatureSettings: "'tnum'" }}>
+              Reading {status.count.toLocaleString("en-US")} fills.
+            </p>
+          ) : (
+            <>
+              <p className="hlw-rise font-light leading-[1.02] tracking-[-0.04em] text-white" style={{ fontSize: room.wide ? "clamp(52px, 5.6vw, 92px)" : "clamp(38px, 10.5vw, 60px)" }}>
+                Your {YEAR} on Hyperliquid.
               </p>
-            )}
-            <p className={`hlw-rise text-[#EAFBF7] ${now.figure === null ? "text-[34px] font-light leading-tight tracking-[-0.02em] sm:text-[52px]" : "mt-4 text-[19px] sm:text-[23px]"}`} style={{ animationDelay: "120ms" }}>
-              {now.line}
-            </p>
-            {onCard && (
-              <div className="hlw-rise pointer-events-auto mt-7" style={{ animationDelay: "240ms" }}>
-                <div className="flex flex-wrap gap-2.5">
-                  <button type="button" onClick={save} className="rounded-[10px] bg-[#97FCE4] px-4 py-2.5 text-[15px] text-[#03211C] transition-opacity hover:opacity-90 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white">
-                    Save this side
-                  </button>
-                  <button type="button" onClick={copyLink} className={quiet}>
-                    Copy link
-                  </button>
-                  <a href={pathname} className={quiet}>
-                    Another wallet
-                  </a>
-                </div>
-                <p role="status" className="mt-3 min-h-6 text-[15px] text-[#97FCE4]">
-                  {note}
-                </p>
-              </div>
-            )}
-          </div>
-        ) : loading ? (
-          <div>
-            <p className="whitespace-nowrap font-light leading-[0.95] tracking-[-0.045em] text-white" style={{ fontSize: figureSize, fontFeatureSettings: "'tnum'" }}>
-              {status.count.toLocaleString("en-US")}
-            </p>
-            <p className="mt-4 text-[19px] text-[#EAFBF7] sm:text-[23px]">fills read from your wallet so far.</p>
-          </div>
-        ) : (
-          <div className="pointer-events-auto">
-            <p className="hlw-rise font-light leading-[1.02] tracking-[-0.04em] text-white" style={{ fontSize: room.wide ? "clamp(52px, 5.6vw, 92px)" : "clamp(38px, 10.5vw, 60px)" }}>
-              Your {YEAR} on Hyperliquid.
-            </p>
-            <form onSubmit={submit} className="hlw-rise mt-7 flex max-w-[460px] items-center gap-2" style={{ animationDelay: "120ms" }}>
-              <label htmlFor="wallet" className="sr-only">
-                Wallet address
-              </label>
-              <input
-                id="wallet"
-                value={input}
-                onChange={(e) => setInput(e.target.value)}
-                placeholder="0x wallet address"
-                spellCheck={false}
-                autoComplete="off"
-                autoCapitalize="off"
-                className="h-12 min-w-0 flex-1 rounded-[10px] border border-[#EAFBF7]/25 bg-black px-4 text-[15px] text-[#EAFBF7] placeholder:text-[#EAFBF7]/40 focus:border-[#97FCE4] focus:outline-none"
-              />
-              <button type="submit" className="h-12 shrink-0 rounded-[10px] bg-[#97FCE4] px-5 text-[15px] text-[#03211C] transition-opacity hover:opacity-90 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white">
-                Show my year
-              </button>
-            </form>
-            <p role="status" className="mt-3 min-h-6 text-[15px] text-[#97FCE4]">
-              {status.kind === "error" ? status.message : ""}
-            </p>
-          </div>
-        )}
-      </div>
+              <form onSubmit={submit} className="hlw-rise mt-7 flex max-w-[460px] items-center gap-2" style={{ animationDelay: "120ms" }}>
+                <label htmlFor="wallet" className="sr-only">
+                  Wallet address
+                </label>
+                <input
+                  id="wallet"
+                  value={input}
+                  onChange={(e) => setInput(e.target.value)}
+                  placeholder="0x wallet address"
+                  spellCheck={false}
+                  autoComplete="off"
+                  autoCapitalize="off"
+                  className="h-12 min-w-0 flex-1 rounded-[10px] border border-[#EAFBF7]/25 bg-black px-4 text-[15px] text-[#EAFBF7] placeholder:text-[#EAFBF7]/40 focus:border-[#97FCE4] focus:outline-none"
+                />
+                <button type="submit" className={`h-12 shrink-0 ${solid}`}>
+                  Show my year
+                </button>
+              </form>
+              <p role="status" className="mt-3 min-h-6 text-[15px] text-[#97FCE4]">
+                {status.kind === "error" ? status.message : ""}
+              </p>
+            </>
+          )}
+        </div>
+      )}
 
-      {/* the way through */}
-      <div className="absolute inset-x-[6vw] bottom-[3.5svh] flex items-end justify-between gap-6" style={{ zIndex: 300000 }}>
+      <div className="absolute inset-x-[6vw] bottom-[3.5svh] flex flex-wrap items-end justify-between gap-x-6 gap-y-3">
         {stats ? (
           <>
             <nav aria-label="Scenes" className="flex items-center gap-3">
@@ -312,17 +265,30 @@ export function HlWrapped({ fonts }: { fonts: FaceFonts }) {
                 Next
               </button>
               <div className="ml-2 flex items-center gap-1.5">
-                {scenes.map((_, i) => (
-                  <button key={i} type="button" onClick={() => setScene(i)} aria-label={`Scene ${i + 1} of ${scenes.length}`} aria-current={i === scene} className="group flex h-8 items-center outline-none">
+                {faces.map((face, i) => (
+                  <button key={face.id} type="button" onClick={() => setScene(i)} aria-label={`Scene ${i + 1} of ${faces.length}`} aria-current={i === scene} className="group flex h-8 items-center outline-none">
                     <span className={`block w-[3px] rounded-full transition-all duration-300 group-focus-visible:bg-white ${i === scene ? "h-5 bg-[#97FCE4]" : "h-2.5 bg-[#EAFBF7]/35 group-hover:bg-[#EAFBF7]/70"}`} />
                   </button>
                 ))}
               </div>
             </nav>
-            {stats.truncated && (
-              <p className="max-w-[300px] text-right text-[13px] leading-relaxed text-[#EAFBF7]/60">
-                Only your fills {span} are counted.
-              </p>
+            {onCard ? (
+              <div className="hlw-rise flex flex-wrap items-center gap-2.5">
+                <span role="status" className="mr-1 text-[15px] text-[#97FCE4]">
+                  {note}
+                </span>
+                <button type="button" onClick={save} className={solid}>
+                  Save this side
+                </button>
+                <button type="button" onClick={copyLink} className={quiet}>
+                  Copy link
+                </button>
+                <a href={pathname} className={quiet}>
+                  Another wallet
+                </a>
+              </div>
+            ) : (
+              stats.truncated && <p className="text-[13px] text-[#EAFBF7]/60">Only your fills {span} are counted.</p>
             )}
           </>
         ) : (

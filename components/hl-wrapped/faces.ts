@@ -252,3 +252,113 @@ export function buildFaces(stats: WrappedStats): Face[] {
     back,
   ]
 }
+
+// The words each story face stands in front of on the page.
+export interface StoryFace extends Face {
+  word: string
+}
+
+/** The year in five faces of one plate: volume, trades, the top market, profit, and the full record. */
+export function storyFaces(stats: WrappedStats): StoryFace[] {
+  const [volume, back] = buildFaces(stats)
+  const width = FACE_W - M * 2
+  const address = shortAddress(stats.address)
+  const pnlValue = stats.yearPnl ?? stats.realizedPnl
+  const pnlLine = stats.yearPnl !== null ? `made in ${YEAR}, funding included.` : "realized after fees."
+  const pnl = stats.cumulativePnl.slice(Math.max(0, stats.dailyTrades.findIndex((n) => n > 0)))
+  const top = stats.markets.slice(0, 5)
+  const tradesText = stats.trades.toLocaleString("en-US")
+  const tradesLine = stats.trades === 1 ? "trade, settled onchain." : "trades, every one settled onchain."
+
+  const trades: Face = {
+    id: "trades",
+    spoken: `${tradesText} ${tradesLine}`,
+    draw(ctx, fonts) {
+      base(ctx)
+      const size = fitText(ctx, tradesText, fonts.serif, 400, 250, width)
+      ctx.font = `400 ${size}px ${fonts.serif}`
+      ctx.fillStyle = INK
+      ctx.fillText(tradesText, M - size * 0.03, 350)
+      ctx.font = `500 50px ${fonts.sans}`
+      ctx.fillStyle = SOFT
+      ctx.fillText(tradesLine, M, 446)
+      // every week of the year as a slot cut into the plate; the busiest one is inlaid
+      const weeks = stats.weeklyTrades
+      const hi = Math.max(...weeks, 1)
+      const peak = weeks.indexOf(hi)
+      const slot = width / weeks.length
+      const floor = FACE_H - M - 120
+      weeks.forEach((n, i) => {
+        const h = n > 0 ? 26 + Math.sqrt(n / hi) * 760 : 10
+        ctx.fillStyle = i === peak ? INK : ENGRAVE
+        ctx.beginPath()
+        ctx.roundRect(M + i * slot + 2.5, floor - h, slot - 5, h, 5)
+        ctx.fill()
+      })
+      footer(ctx, fonts, address, `Wrapped ${YEAR}`)
+    },
+  }
+
+  const market: Face = {
+    id: "market",
+    spoken: `${top[0]?.name ?? ""} was the market you traded most.`,
+    draw(ctx, fonts) {
+      base(ctx)
+      const name = top[0]?.name ?? ""
+      const size = fitText(ctx, name, fonts.serif, 400, 300, width)
+      ctx.font = `400 ${size}px ${fonts.serif}`
+      ctx.fillStyle = INK
+      ctx.fillText(name, M - size * 0.03, 420)
+      ctx.font = `500 50px ${fonts.sans}`
+      ctx.fillStyle = SOFT
+      ctx.fillText(stats.marketCount > 1 ? "was the market you traded most." : "was the one market you traded.", M, 516)
+      // the five largest markets, each a channel filled as far as its share of the volume
+      const rowH = 150
+      const y0 = 700
+      top.forEach((m, i) => {
+        const y = y0 + i * rowH
+        ctx.fillStyle = ENGRAVE
+        ctx.beginPath()
+        ctx.roundRect(M, y + 78, width, 14, 7)
+        ctx.fill()
+        ctx.fillStyle = i === 0 ? INK : SOFT
+        ctx.beginPath()
+        ctx.roundRect(M, y + 78, Math.max(14, width * m.share), 14, 7)
+        ctx.fill()
+        ctx.font = `500 46px ${fonts.sans}`
+        ctx.fillStyle = i === 0 ? INK : ENGRAVE
+        ctx.fillText(m.name, M, y + 50)
+        ctx.textAlign = "right"
+        ctx.fillText(`${Math.max(1, Math.round(m.share * 100))}%`, FACE_W - M, y + 50)
+        ctx.textAlign = "left"
+      })
+      footer(ctx, fonts, address, `Wrapped ${YEAR}`)
+    },
+  }
+
+  const profit: Face = {
+    id: "profit",
+    spoken: `${formatMoney(pnlValue, true)} ${pnlLine}`,
+    draw(ctx, fonts) {
+      base(ctx)
+      curve(ctx, pnl, { x: M, y: 150, w: width, h: 700 })
+      const text = formatMoney(pnlValue, true)
+      const size = fitText(ctx, text, fonts.serif, 400, 250, width)
+      ctx.font = `400 ${size}px ${fonts.serif}`
+      ctx.fillStyle = INK
+      ctx.fillText(text, M - size * 0.03, 1190)
+      ctx.font = `500 50px ${fonts.sans}`
+      ctx.fillStyle = SOFT
+      ctx.fillText(pnlLine, M, 1286)
+      footer(ctx, fonts, address, `Wrapped ${YEAR}`)
+    },
+  }
+
+  return [
+    { ...volume, id: "volume", word: "Volume" },
+    { ...trades, word: "Trades" },
+    { ...market, word: top[0]?.name ?? "Markets" },
+    { ...profit, word: pnlValue < 0 ? "Loss" : "Profit" },
+    { ...back, id: "record", word: String(YEAR) },
+  ]
+}

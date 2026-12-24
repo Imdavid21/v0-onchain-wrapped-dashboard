@@ -28,7 +28,25 @@ interface MetalCardProps {
   mintKey?: string | number
   /** Widest the card may be drawn, in css px. */
   maxWidth?: number
+  /** Which face to show. Changing it turns the card over to that face. */
+  index?: number
+  /** Where the card sits and how it is held. Changes are carried by springs. */
+  pose?: Pose
+  /** Whether a tap or drag may turn the card over. */
+  interactive?: boolean
 }
+
+export interface Pose {
+  rx: number // degrees, tipped back
+  ry: number // degrees, swung aside
+  rz: number // degrees, rolled
+  scale: number
+  x: number // css px
+  y: number
+}
+
+const REST: Pose = { rx: 0, ry: 0, rz: 0, scale: 1, x: 0, y: 0 }
+const HOLD = { stiffness: 46, damping: 11.5 } // slow and heavy, with a little overshoot
 
 const mod = (n: number, m: number) => ((n % m) + m) % m
 const clamp = (v: number, lo: number, hi: number) => Math.min(hi, Math.max(lo, v))
@@ -77,7 +95,7 @@ function paintFlat(canvas: HTMLCanvasElement, face: HTMLCanvasElement, look: Pla
 }
 
 export const MetalCard = forwardRef<MetalCardHandle, MetalCardProps>(function MetalCard(
-  { faces, look, fonts, mintKey, maxWidth = 340 },
+  { faces, look, fonts, mintKey, maxWidth = 340, index, pose = REST, interactive = true },
   ref,
 ) {
   const stageRef = useRef<HTMLDivElement>(null)
@@ -106,7 +124,13 @@ export const MetalCard = forwardRef<MetalCardHandle, MetalCardProps>(function Me
     presence: 0,
     dragging: false,
     reduced: false,
+    pose: Object.fromEntries(Object.entries(pose).map(([k, v]) => [k, { p: v, v: 0, target: v }])) as Record<keyof Pose, Spring>,
   })
+  const interactiveRef = useRef(interactive)
+  interactiveRef.current = interactive
+  useEffect(() => {
+    for (const k of Object.keys(pose) as (keyof Pose)[]) sim.current.pose[k].target = pose[k]
+  }, [pose])
 
   const faceCanvas = useCallback((index: number) => {
     const cache = cacheRef.current
@@ -218,12 +242,14 @@ export const MetalCard = forwardRef<MetalCardHandle, MetalCardProps>(function Me
         s.tx.p = s.tx.target
         s.ty.p = s.ty.target
         s.presence = 1
+        for (const k of Object.keys(s.pose) as (keyof Pose)[]) s.pose[k].p = s.pose[k].target
       } else {
         while (dt > 0) {
           const h = Math.min(dt, 1 / 120)
           if (!s.dragging) step(s.turn, TURN, h)
           step(s.tx, LEAN, h)
           step(s.ty, LEAN, h)
+          for (const k of Object.keys(s.pose) as (keyof Pose)[]) step(s.pose[k], HOLD, h)
           dt -= h
         }
         s.presence = Math.min(1, s.presence + 1 / 40)
@@ -235,7 +261,9 @@ export const MetalCard = forwardRef<MetalCardHandle, MetalCardProps>(function Me
       const lean = s.turn.p - half * 180 // -90..90, edge on at the ends
       const index = mod(half, total)
       const { w, h } = sizeRef.current
-      const dpr = Math.min(window.devicePixelRatio || 1, 2)
+      // drawn sharper when the card is brought close
+      const near = Math.round(clamp(s.pose.scale.target, 1, 1.6) * 4) / 4
+      const dpr = Math.min((window.devicePixelRatio || 1) * near, 3)
       const key = `${w}x${h}@${dpr}`
 
       if (index !== shownRef.current) {
@@ -254,8 +282,8 @@ export const MetalCard = forwardRef<MetalCardHandle, MetalCardProps>(function Me
       const driftX = s.reduced ? 0 : Math.sin(t * 0.55) * 0.14
       const driftY = s.reduced ? 0 : Math.cos(t * 0.4) * 0.1
       // at rest the card sways a few degrees, so the light is never still
-      const rotateY = lean + s.ty.p + driftX * 22
-      const rotateX = s.tx.p + driftY * 18
+      const rotateY = lean + s.ty.p + driftX * 22 + s.pose.ry.p
+      const rotateX = s.tx.p + driftY * 18 + s.pose.rx.p
 
       renderer?.draw({
         rotateX,
@@ -269,7 +297,7 @@ export const MetalCard = forwardRef<MetalCardHandle, MetalCardProps>(function Me
 
       const ease = 1 - Math.pow(1 - s.presence, 3)
       body.style.opacity = String(ease)
-      body.style.transform = `translate3d(0, ${(1 - ease) * 18}px, 0) rotateX(${rotateX.toFixed(3)}deg) rotateY(${rotateY.toFixed(3)}deg)`
+      body.style.transform = `translate3d(${s.pose.x.p.toFixed(1)}px, ${(s.pose.y.p + (1 - ease) * 18).toFixed(1)}px, 0) scale(${s.pose.scale.p.toFixed(4)}) rotateZ(${s.pose.rz.p.toFixed(3)}deg) rotateX(${rotateX.toFixed(3)}deg) rotateY(${rotateY.toFixed(3)}deg)`
     }
     raf = requestAnimationFrame(frame)
 
@@ -315,6 +343,10 @@ export const MetalCard = forwardRef<MetalCardHandle, MetalCardProps>(function Me
     [turnBy],
   )
 
+  useEffect(() => {
+    if (index !== undefined) goTo(index)
+  }, [index, goTo])
+
   // Pointer: hover leans the card, a drag turns it, a tap asks for the next face.
   const drag = useRef({ id: -1, x0: 0, base: 0, moved: false, history: [] as { t: number; v: number }[] })
 
@@ -333,7 +365,7 @@ export const MetalCard = forwardRef<MetalCardHandle, MetalCardProps>(function Me
   }
 
   const onPointerDown = (e: React.PointerEvent) => {
-    if (e.button !== 0) return
+    if (e.button !== 0 || !interactiveRef.current) return
     e.currentTarget.setPointerCapture(e.pointerId)
     drag.current = { id: e.pointerId, x0: e.clientX, base: sim.current.turn.p, moved: false, history: [] }
     lean(e)
@@ -384,12 +416,10 @@ export const MetalCard = forwardRef<MetalCardHandle, MetalCardProps>(function Me
   }
 
   const onKeyDown = (e: React.KeyboardEvent) => {
-    if (e.key === "ArrowRight" || e.key === "Enter" || e.key === " ") {
+    if (!interactiveRef.current) return
+    if (e.key === "Enter" || e.key === " ") {
       e.preventDefault()
       turnBy(1)
-    } else if (e.key === "ArrowLeft") {
-      e.preventDefault()
-      turnBy(-1)
     }
   }
 
@@ -424,13 +454,13 @@ export const MetalCard = forwardRef<MetalCardHandle, MetalCardProps>(function Me
 
   return (
     <div className="flex w-full flex-col items-center">
-      <div ref={stageRef} className="flex w-full justify-center" style={{ perspective: "1100px" }}>
+      <div ref={stageRef} className="flex w-full justify-center" style={{ perspective: "1400px" }}>
         <div className="relative" style={{ width: size.w, height: size.h }}>
           <div
             ref={bodyRef}
             role="button"
             tabIndex={0}
-            aria-label="Your Wrapped card. Press Enter or the arrow keys to turn it over."
+            aria-label="Your Wrapped card. Press Enter to turn it over."
             onPointerDown={onPointerDown}
             onPointerMove={onPointerMove}
             onPointerUp={onPointerUp}
@@ -453,26 +483,6 @@ export const MetalCard = forwardRef<MetalCardHandle, MetalCardProps>(function Me
         {spoken}
       </p>
 
-      {faces.length > 1 && (
-        <div className="mt-4 flex items-center gap-1">
-          {faces.map((face, i) => (
-            <button
-              key={face.id}
-              type="button"
-              onClick={() => goTo(i)}
-              aria-label={i === 0 ? "Front of the card" : "Back of the card"}
-              aria-current={i === active}
-              className="group flex h-8 w-6 items-center justify-center outline-none"
-            >
-              <span
-                className={`block h-[3px] rounded-full transition-all duration-300 group-focus-visible:bg-[#EAFBF7] ${
-                  i === active ? "w-5 bg-[#97FCE4]" : "w-2.5 bg-[#EAFBF7]/30 group-hover:bg-[#EAFBF7]/60"
-                }`}
-              />
-            </button>
-          ))}
-        </div>
-      )}
     </div>
   )
 })
