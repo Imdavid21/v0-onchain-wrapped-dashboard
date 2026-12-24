@@ -41,6 +41,7 @@ export interface WrappedStats {
   trades: number
   volume: number
   realizedPnl: number // closed profit minus trading fees, before funding
+  yearPnl: number | null // whole-year profit from the account's own history, funding included; only set when fills are cut short
   fees: number
   markets: MarketShare[] // sorted by volume
   marketCount: number
@@ -112,7 +113,7 @@ async function fetchFills(
   const endTime = Math.min(Date.now(), YEAR_END - 1)
 
   // Pages come back oldest first, so walk forward from the newest fill seen.
-  for (let page = 0; page < 12 && fills.length < MAX_FILLS; page++) {
+  for (let page = 0; page < 12; page++) {
     const batch = await info<Fill[]>(
       { type: "userFillsByTime", user: address, startTime, endTime, aggregateByTime: true },
       signal,
@@ -256,6 +257,7 @@ export function computeStats(address: string, fills: Fill[], spot: Map<string, s
     trades: fills.length,
     volume,
     realizedPnl: closed - fees,
+    yearPnl: null,
     fees,
     markets,
     marketCount: markets.length,
@@ -283,7 +285,27 @@ export async function loadWrapped(
   if (!isAddress(address)) throw new WrappedError("That is not a wallet address.", "address")
   const [fills, spot] = await Promise.all([fetchFills(address, onProgress, signal), spotNames(signal)])
   if (fills.length === 0) throw new WrappedError(`No fills found for this wallet in ${YEAR}.`, "empty")
-  return computeStats(address, fills, spot)
+  const stats = computeStats(address, fills, spot)
+  if (stats.truncated) stats.yearPnl = await fetchYearPnl(address, signal).catch(() => null)
+  return stats
+}
+
+type Portfolio = [string, { pnlHistory: [number, string][] }][]
+
+// The fills API forgets all but a wallet's latest 10,000 fills, but the account's profit
+// history covers every year. The year's profit is that history now, less its value on January 1.
+async function fetchYearPnl(address: string, signal?: AbortSignal): Promise<number | null> {
+  const portfolio = await info<Portfolio>({ type: "portfolio", user: address }, signal)
+  const history = portfolio.find(([period]) => period === "allTime")?.[1].pnlHistory
+  if (!history || history.length === 0) return null
+  const points = history.map(([time, value]) => [time, Number(value)] as const)
+  const latest = points[points.length - 1][1]
+  if (points[0][0] >= YEAR_START) return latest // the account began this year
+  const after = points.findIndex(([time]) => time >= YEAR_START)
+  if (after === -1) return null // nothing recorded this year
+  const [t0, v0] = points[after - 1]
+  const [t1, v1] = points[after]
+  return latest - (v0 + ((v1 - v0) * (YEAR_START - t0)) / (t1 - t0))
 }
 
 // ---------------------------------------------------------------------------

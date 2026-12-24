@@ -195,7 +195,7 @@ export function buildFaces(stats: WrappedStats): Face[] {
   const finish = finishFor(stats.volume)
   const rows: [string, string][] = [
     ["Trades", stats.trades.toLocaleString("en-US")],
-    ["Realized after fees", formatMoney(stats.realizedPnl, true)],
+    stats.yearPnl !== null ? [`Profit in ${YEAR}`, formatMoney(stats.yearPnl, true)] : ["Realized after fees", formatMoney(stats.realizedPnl, true)],
   ]
   if (stats.markets[0]) rows.push(["Top market", stats.markets[0].name])
   rows.push(["Days traded", String(stats.activeDays)])

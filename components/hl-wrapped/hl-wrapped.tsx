@@ -167,8 +167,8 @@ export function HlWrapped({ fonts }: { fonts: FaceFonts }) {
       },
       { figure: top?.name ?? "", line: stats.marketCount > 1 ? "was the market you traded most." : "was the one market you traded." },
       {
-        figure: <Figure value={stats.realizedPnl} format={(v) => formatMoney(v, true)} />,
-        line: "realized after fees.",
+        figure: <Figure value={stats.yearPnl ?? stats.realizedPnl} format={(v) => formatMoney(v, true)} />,
+        line: stats.yearPnl !== null ? `made in ${YEAR}, funding included.` : "realized after fees.",
       },
       { figure: null, line: `Your ${YEAR}, on one card.` },
     ]
